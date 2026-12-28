@@ -4,6 +4,10 @@
 #include <random>
 #include <windows.h>
 
+#include <bcrypt.h>
+
+#pragma comment(lib, "bcrypt.lib")
+
 #include <gsl-lite/gsl-lite.hpp>
 
 using namespace std::string_literals;
@@ -51,7 +55,7 @@ struct __ {
 
 class prng {
 public:
-  prng(const ltc_prng_descriptor &descriptor, const bool autoseed = true)
+  prng(const ltc_prng_descriptor &descriptor)
       : state_(std::make_unique<prng_state>()), descriptor_(descriptor) {
     this->id_ = register_prng(&descriptor);
     if (this->id_ == -1) {
@@ -59,11 +63,7 @@ public:
                                " could not be registered!");
     }
 
-    if (autoseed) {
-      this->auto_seed();
-    } else {
-      this->descriptor_.start(this->state_.get());
-    }
+    this->auto_seed();
   }
 
   ~prng() { this->descriptor_.done(this->state_.get()); }
@@ -90,8 +90,22 @@ private:
   std::unique_ptr<prng_state> state_;
   const ltc_prng_descriptor &descriptor_;
 
+  // Everything secret comes from here, private keys included, so without a good
+  // seed this throws and the program stops. Not rng_make_prng(): when Windows'
+  // generator fails, it times the clock instead and still reports success
   void auto_seed() const {
-    rng_make_prng(128, this->id_, this->state_.get(), nullptr);
+    uint8_t seed[32]; // The most that Fortuna takes at once
+    const bool seeded =
+        BCRYPT_SUCCESS(BCryptGenRandom(nullptr, seed, sizeof(seed),
+                                       BCRYPT_USE_SYSTEM_PREFERRED_RNG)) &&
+        this->descriptor_.start(this->state_.get()) == CRYPT_OK &&
+        this->descriptor_.add_entropy(seed, sizeof(seed), this->state_.get()) ==
+            CRYPT_OK &&
+        this->descriptor_.ready(this->state_.get()) == CRYPT_OK;
+    SecureZeroMemory(seed, sizeof(seed));
+    if (!seeded) {
+      throw std::runtime_error("Failed to seed the random number generator!");
+    }
 
     int i[4]; // uninitialized data
     decltype(i) *i_ptr = &i;
@@ -249,17 +263,11 @@ uint64_t ecc::key::get_hash() const {
 
 ecc::key ecc::generate_key(const int bits) {
   key key;
-  ecc_make_key(prng_.get_state(), prng_.get_id(), bits / 8, &key.get());
-
-  return key;
-}
-
-ecc::key ecc::generate_key(const int bits, const std::string &entropy) {
-  key key{};
-  const prng yarrow(yarrow_desc, false);
-  yarrow.add_entropy(entropy.data(), entropy.size());
-
-  ecc_make_key(yarrow.get_state(), yarrow.get_id(), bits / 8, &key.get());
+  if (ecc_make_key(prng_.get_state(), prng_.get_id(), bits / 8, &key.get()) !=
+      CRYPT_OK) {
+    // The curve's details can be left behind, which is_valid() takes for a key
+    ZeroMemory(&key.get(), sizeof(ecc_key));
+  }
 
   return key;
 }
