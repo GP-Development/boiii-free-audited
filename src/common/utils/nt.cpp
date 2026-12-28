@@ -219,14 +219,16 @@ registry_key open_or_create_registry_key(const HKEY base,
   registry_key current_key = base;
 
   for (const std::string_view &part : parts) {
+    // The view ends in the middle of the path, where Windows would read on
+    const std::string name(part);
     registry_key new_key{};
-    if (RegOpenKeyExA(current_key, part.data(), 0, KEY_ALL_ACCESS, &new_key) ==
+    if (RegOpenKeyExA(current_key, name.c_str(), 0, KEY_ALL_ACCESS, &new_key) ==
         ERROR_SUCCESS) {
       current_key = std::move(new_key);
       continue;
     }
 
-    if (RegCreateKeyExA(current_key, part.data(), 0, nullptr,
+    if (RegCreateKeyExA(current_key, name.c_str(), 0, nullptr,
                         REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr,
                         &new_key, nullptr) != ERROR_SUCCESS) {
       return {};
