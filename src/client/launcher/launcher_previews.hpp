@@ -21,6 +21,11 @@ public:
   // the current frame still uses.
   bool load_next(ID3D11Device *device, image_size area);
 
+  // Looks again for previews that weren't there, because the game may have
+  // saved them since. Each card in view then reads the disk once, so don't call
+  // this for every frame.
+  void retry_missing() { missing_.clear(); }
+
   // Releases the textures, so that they are loaded again when needed
   void clear();
 

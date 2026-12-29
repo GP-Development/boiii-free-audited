@@ -47,6 +47,11 @@ means a crash at startup.
 - [ ] An item without a file in `%LOCALAPPDATA%\boiii\cache\mod_previews` shows
       `[ NO SIGNAL ]`. After the game has reached its main menu once, its
       picture is there.
+- [ ] Turn on **Keep launcher open**, delete `cache\official_previews` and every
+      other folder in `cache` with `previews` in its name, and launch. The cards
+      show `[ NO SIGNAL ]`. Wait for the game's main menu, then click the
+      launcher: the pictures appear without restarting it. While neither window
+      is touched, Process Monitor shows no repeated file access by the launcher.
 - [ ] After the game has reached its main menu without a mod loaded, the console
       says how many map pictures it saved, and `cache\official_previews` holds a
       PNG with the right picture and colors for each installed official map. The

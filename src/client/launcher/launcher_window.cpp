@@ -502,6 +502,10 @@ private:
       place_on_monitor(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
                        nullptr);
       break;
+    case WM_SETFOCUS:
+      // The user may be back from the game, which saves previews
+      previews_.retry_missing();
+      break;
     default:
       break;
     }
