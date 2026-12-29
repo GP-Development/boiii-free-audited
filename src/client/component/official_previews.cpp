@@ -99,22 +99,70 @@ std::string read_name(const char *address) {
   return text;
 }
 
-// Until an image is loaded, its texture field can point to something else. This
-// checks that every method used below lies inside a loaded DLL or exe.
-bool is_shader_view(const void *object) {
-  constexpr size_t USED_METHODS = 8; // Up to and including GetResource
-  using method_table = std::array<const void *, USED_METHODS>;
+// Whether the address is exactly where an item of the pool starts. An address
+// in the middle of one would be read as an image with mixed-up fields.
+constexpr bool is_pool_item(const uintptr_t pool, const size_t item_size,
+                            const size_t count, const uintptr_t address) {
+  return pool != 0 && item_size != 0 && address >= pool &&
+         (address - pool) % item_size == 0 &&
+         (address - pool) / item_size < count;
+}
+static_assert(is_pool_item(1000, 8, 3, 1000) && is_pool_item(1000, 8, 3, 1016));
+static_assert(!is_pool_item(1000, 8, 3, 1004)); // Inside an item
+static_assert(!is_pool_item(1000, 8, 3, 1024)); // Just past the end
+static_assert(!is_pool_item(1000, 8, 3, 992) &&
+              !is_pool_item(1000, 8, 0, 1000));
+static_assert(!is_pool_item(0, 8, 3, 0) && !is_pool_item(1000, 0, 3, 1000));
+
+bool is_image(const GfxImage *address) {
+  const game::db::xasset::pool::XAssetPool &pool =
+      game::db::xasset::pool::s_assetPools->pools[+XAssetType::IMAGE];
+  // Another item size means that GfxImage doesn't describe these items
+  return pool.itemSize == sizeof(GfxImage) && pool.itemCount > 0 &&
+         is_pool_item(reinterpret_cast<uintptr_t>(pool.pool), pool.itemSize,
+                      static_cast<size_t>(pool.itemCount),
+                      reinterpret_cast<uintptr_t>(address));
+}
+
+// Creates a shader resource view on the game's device and returns the address
+// of its method table, or null. Every view of one Direct3D implementation has
+// the same table, and no other kind of object has it. Asking the game's own
+// device makes this work with DXVK and with tools that wrap the device too.
+const void *read_view_table(ID3D11DeviceContext *context) {
+  D3D11_TEXTURE2D_DESC info{};
+  info.Width = 1;
+  info.Height = 1;
+  info.MipLevels = 1;
+  info.ArraySize = 1;
+  info.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  info.SampleDesc.Count = 1;
+  info.Usage = D3D11_USAGE_DEFAULT;
+  info.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+  ComPtr<ID3D11Device> device;
+  ComPtr<ID3D11Texture2D> texture;
+  ComPtr<::ID3D11ShaderResourceView> view;
+  context->GetDevice(&device);
+  if (!device || FAILED(device->CreateTexture2D(&info, nullptr, &texture)) ||
+      FAILED(device->CreateShaderResourceView(texture.Get(), nullptr, &view))) {
+    return nullptr;
+  }
+  return read_memory<const void *>(view.Get()).value_or(nullptr);
+}
+
+std::future<const void *> request_view_table() {
+  const auto promise = std::make_shared<std::promise<const void *>>();
+  imgui_overlay::run_on_present([promise](ID3D11DeviceContext *context) {
+    promise->set_value(read_view_table(context));
+  });
+  return promise->get_future();
+}
+
+// Until an image is loaded, its texture field can point to something else, and
+// calling a method of that would crash. If a tool gives views different tables,
+// this refuses them, which only costs the picture.
+bool is_shader_view(const void *object, const void *view_table) {
   const std::optional<const void *> table = read_memory<const void *>(object);
-  const std::optional<method_table> methods =
-      table ? read_memory<method_table>(*table) : std::nullopt;
-  return methods && std::ranges::all_of(*methods, [](const void *method) {
-           HMODULE module = nullptr;
-           return nonnull(method) &&
-                  GetModuleHandleExW(
-                      GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                      static_cast<LPCWSTR>(method), &module) != FALSE;
-         });
+  return view_table != nullptr && table && *table == view_table;
 }
 
 bool is_usable(const D3D11_TEXTURE2D_DESC &info) {
@@ -129,13 +177,13 @@ bool is_usable(const D3D11_TEXTURE2D_DESC &info) {
 }
 
 // The image's texture, if it is loaded
-ComPtr<ID3D11Texture2D> find_texture(const GfxImage *address) {
-  if (!game::db::xasset::pool::s_assetPools->pools[+XAssetType::IMAGE].contains(
-          address)) {
+ComPtr<ID3D11Texture2D> find_texture(const GfxImage *address,
+                                     const void *view_table) {
+  if (!is_image(address)) {
     return nullptr;
   }
   const std::optional<GfxImage> image = read_memory<GfxImage>(address);
-  if (!image || !is_shader_view(image->texture.basemap)) {
+  if (!image || !is_shader_view(image->texture.basemap, view_table)) {
     return nullptr;
   }
   const ComPtr<::ID3D11ShaderResourceView> view =
@@ -188,7 +236,7 @@ std::vector<const MapTable *> find_map_tables() {
 
 // Moves every map whose picture is loaded from `missing` to `jobs`
 void find_pictures(std::unordered_set<std::string> &missing,
-                   std::vector<job> &jobs) {
+                   std::vector<job> &jobs, const void *view_table) {
   for (const MapTable *address : find_map_tables()) {
     const std::optional<MapTable> table = read_memory<MapTable>(address);
     const uint32_t count =
@@ -203,7 +251,8 @@ void find_pictures(std::unordered_set<std::string> &missing,
       if (wanted == missing.end()) {
         continue;
       }
-      if (ComPtr<ID3D11Texture2D> texture = find_texture(map->previewImage)) {
+      if (ComPtr<ID3D11Texture2D> texture =
+              find_texture(map->previewImage, view_table)) {
         jobs.push_back({*wanted, std::move(texture)});
         missing.erase(wanted);
       }
@@ -460,6 +509,8 @@ bool update() {
   static int32_t attempts = 0;
   static std::optional<std::unordered_set<std::string>> missing;
   static std::vector<job> jobs;
+  static std::future<const void *> requested_table;
+  static const void *view_table = nullptr;
 
   // A mod can replace the game's pictures, and these are kept for good
   if (!gpu::on_main_menu() || game::ugc::UGC_ActiveMod_Loaded()) {
@@ -469,7 +520,21 @@ bool update() {
     missing = list_missing();
   }
   if (!missing->empty()) {
-    find_pictures(*missing, jobs);
+    if (view_table == nullptr) {
+      if (!requested_table.valid()) {
+        requested_table = request_view_table();
+      }
+      // Never waits here, because drawing can depend on this thread
+      if (requested_table.wait_for(0s) != std::future_status::ready) {
+        return scheduler::COND_CONTINUE;
+      }
+      view_table = requested_table.get();
+      if (view_table == nullptr) {
+        printf("[Launcher] Could not check the game's map pictures\n");
+        return scheduler::COND_END;
+      }
+    }
+    find_pictures(*missing, jobs, view_table);
     if (!missing->empty() && ++attempts < MAX_ATTEMPTS) {
       return scheduler::COND_CONTINUE;
     }
