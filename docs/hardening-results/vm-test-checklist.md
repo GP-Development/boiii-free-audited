@@ -47,6 +47,12 @@ means a crash at startup.
 - [ ] An item without a file in `%LOCALAPPDATA%\boiii\cache\mod_previews` shows
       `[ NO SIGNAL ]`. After the game has reached its main menu once, its
       picture is there.
+- [ ] For planning only, until the launcher shows pictures of the game's own
+      maps: in Zombies and in Multiplayer, open the map list, then enter
+      `mapPreviewReport` in the console. It says how many maps it found and
+      writes `map_previews_zm.txt` or `map_previews_mp.txt` in
+      `%LOCALAPPDATA%\boiii`. Entering it again replaces the file. The game
+      keeps running normally.
 - [ ] With the launcher closed, replace cached previews with a text file, a
       cut-off PNG, a PNG of 4000x4000 pixels, a file over 4 MiB, and a link to a
       good PNG made with `mklink`. Each shows `[ NO SIGNAL ]` and the launcher
