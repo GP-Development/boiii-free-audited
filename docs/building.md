@@ -1,7 +1,8 @@
 # Building
 
-GitHub Actions is the only supported way to build `boiii.exe`. GitHub's machines
-do the work, so you don't install any build tools. Every tool the build
+GitHub Actions is the only supported way to build `boiii.exe` and
+`boiii-client.exe`, the [client version](../README.md#client-version). GitHub's
+machines do the work, so you don't install any build tools. Every tool the build
 downloads has a fixed version and is checked against a known SHA-256 hash before
 it runs.
 
@@ -25,14 +26,15 @@ GitHub turns Actions off in new forks.
 1. Open the **Actions** tab and select **Build** on the left.
 2. Select **Run workflow**, pick a branch, and confirm.
 3. When the run finishes, open it and download **boiii-Release** from the
-   **Artifacts** section. You must be signed in to GitHub.
+   **Artifacts** section, or **boiii-client-Release** for the client version.
+   You must be signed in to GitHub.
 
-A build also runs on every pull request. **boiii-Debug** is for finding bugs,
-and the `-symbols` files are only for reading crash dumps.
+A build also runs on every pull request. The **Debug** downloads are for finding
+bugs, and the `-symbols` files are only for reading crash dumps.
 
-The zip contains:
+Each zip contains:
 
-- `boiii.exe`
+- `boiii.exe` or `boiii-client.exe`
 - `data/`: the files the client needs next to it
 - `BUILD-INFO.txt`: the commit and tool versions used
 - `SHA256SUMS.txt`: the SHA-256 hash of every other file in the zip
@@ -40,11 +42,12 @@ The zip contains:
 ## Check the download
 
 `SHA256SUMS.txt` comes in the same zip as the files, so on its own it only shows
-that nothing was damaged. The run page shows the hashes of `boiii.exe` and
-`SHA256SUMS.txt` too. Compare with those.
+that nothing was damaged. The run page shows the hashes of both programs and of
+each `SHA256SUMS.txt` too. Compare with those.
 
 1. Extract the zip and open PowerShell in that folder.
-2. Run this, and compare both results with the summary on the run page:
+2. Run this, and compare both results with the summary on the run page. For the
+   client version, change `boiii.exe` to `boiii-client.exe`:
 
    ```powershell
    Get-FileHash -Algorithm SHA256 boiii.exe, SHA256SUMS.txt
@@ -65,6 +68,48 @@ that nothing was damaged. The run page shows the hashes of `boiii.exe` and
 
 Do this before copying the files to other PCs. Two builds of the same commit can
 have different hashes, so compare a download only with its own run.
+
+## Two programs from one source
+
+`premake5.lua` builds the code in `src/client` twice:
+
+| Project  | Program            | Difference                  |
+| -------- | ------------------ | --------------------------- |
+| `client` | `boiii.exe`        | None                        |
+| `guest`  | `boiii-client.exe` | Compiled with `BOIII_GUEST` |
+
+The code says "guest" because "client" already means "the game, as opposed to
+the dedicated server" there. `src/client/edition.hpp` holds the names and the
+launch options that the client version doesn't have. `src/common` is compiled
+once for both, so it can't use `BOIII_GUEST`.
+
+How the client version keeps cheats and the console out:
+
+- **Decided by the compiler:** the cheat setting, the launcher's cheat and
+  console options and the console window are not in the program, so no option,
+  saved file, menu or script can switch them on.
+- **Launch options:** the removed ones are dropped before the command line is
+  read, and the launcher doesn't pass them on.
+- **The engine's own cheat switches** (`sv_cheats` and `dvar_cheats`) are forced
+  off at startup and checked every frame, whatever `+set`, `+exec`, a config or
+  a script does.
+- **Dedicated servers** always take console commands, so it never becomes one,
+  not even in a folder that only has the server's exe.
+- **Scripts** find out which version they run in only while BOIII's own menus
+  load. That only decides what the menus show, and protects nothing by itself.
+- **The build checks the result:** it stops if texts that belong to the cheat or
+  console options are in `boiii-client.exe`, or are missing from `boiii.exe`.
+
+It is not an anti-cheat. Someone who changes the program can undo all of this,
+and a host can't tell the versions apart, so a host must not rely on it.
+
+These tests need no Windows and no game. How to run each one is at the top of
+the file:
+
+- `tests/launcher_model_test.cpp`: the launcher's options, for both versions
+- `tests/flags_test.cpp`: launch options, for both versions
+- `tests/message_log_test.cpp`: the client version's log file
+- `tests/ui_scripts_edition_test.lua`: the settings menus, for both versions
 
 ## Pinned tools
 
@@ -91,7 +136,7 @@ b00cff6bfd1f1686f073a4fdf1cb937dbd58bf7510c659477805c03afdea0816  clang_format-2
 
 LLVM stays on 23.1.7 because 23.1.8 has no Windows x64 archive. clang-format
 stays on version 22 because version 23 formats this code differently. The two
-formatters only check style and never touch `boiii.exe`.
+formatters only check style and never touch the programs.
 
 Actions are pinned to a full commit, because a tag can be moved to other code:
 
@@ -128,4 +173,4 @@ change `runs-on` in `.github/workflows/build.yml`.
 
 Dependabot can suggest newer versions of the actions. Nothing is merged
 automatically, so read what changed first. It doesn't suggest submodule updates,
-because that code goes into `boiii.exe` and needs a review.
+because that code goes into both programs and needs a review.

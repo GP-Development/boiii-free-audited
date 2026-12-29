@@ -8,6 +8,9 @@ Ezz BOIII: see [Origin and Attribution](../README.md#origin-and-attribution).
 
 - Use the full name in window titles, file properties and headings.
 - Use `BOIII` in running text and in the game.
+- `boiii-client.exe` is called **BOIII Free Audited Client**. "Guest" is only
+  its name inside the code, see
+  [Two programs from one source](building.md#two-programs-from-one-source).
 - Mention Ezz BOIII only to credit it or to talk about upstream.
 - Keep existing copyright and licence notices. The GPL requires it.
 
