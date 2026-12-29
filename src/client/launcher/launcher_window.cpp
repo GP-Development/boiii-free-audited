@@ -277,7 +277,7 @@ public:
         window_(utils::nt::library::get_by_address(window_procedure),
                 window_procedure),
         imgui_(window_.get()), fonts_(load_fonts()),
-        previews_(game::get_appdata_path() / "cache" / "mod_previews") {
+        previews_(game::get_appdata_path() / "cache") {
     // From here on the window's messages reach this object
     SetWindowLongPtrW(window_.get(), GWLP_USERDATA,
                       reinterpret_cast<LONG_PTR>(this));
@@ -416,7 +416,7 @@ private:
     ImGui::NewFrame();
     const view_result result =
         draw_view(state_, fonts_, scale_, [this](const size_t item) {
-          return previews_.find(item, state_.items[item].preview_id);
+          return previews_.find(item, state_.items[item]);
         });
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());

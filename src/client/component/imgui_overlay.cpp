@@ -34,6 +34,30 @@ struct confirm_state {
 };
 utils::concurrency::container<confirm_state> confirm_{};
 
+using present_task = std::function<void(ID3D11DeviceContext *)>;
+utils::concurrency::container<std::queue<present_task>> present_tasks_{};
+
+void run_present_task(IDXGISwapChain *swap_chain) {
+  const auto task = present_tasks_.access<present_task>(
+      [](std::queue<present_task> &tasks) -> present_task {
+        if (tasks.empty()) {
+          return {};
+        }
+        present_task next = std::move(tasks.front());
+        tasks.pop();
+        return next;
+      });
+  ID3D11Device *device = nullptr;
+  if (!task || FAILED(swap_chain->GetDevice(IID_PPV_ARGS(&device)))) {
+    return;
+  }
+  ID3D11DeviceContext *context = nullptr;
+  device->GetImmediateContext(&context);
+  task(context);
+  context->Release();
+  device->Release();
+}
+
 // Forward declaration
 LRESULT CALLBACK wndproc_stub(HWND hwnd, UINT msg, WPARAM wparam,
                               LPARAM lparam);
@@ -233,6 +257,7 @@ LRESULT CALLBACK wndproc_stub(HWND hwnd, UINT msg, WPARAM wparam,
 
 HRESULT __stdcall present_stub(IDXGISwapChain *swap_chain, UINT sync_interval,
                                UINT flags) {
+  run_present_task(swap_chain);
   if (!imgui_initialized) {
     ID3D11Device *device = nullptr;
     if (SUCCEEDED(swap_chain->GetDevice(IID_PPV_ARGS(&device)))) {
@@ -358,6 +383,12 @@ void show_confirmation(const std::string &title, const std::string &message,
 bool confirmation_active() {
   return confirm_.access<bool>(
       [](const confirm_state &cstate) { return cstate.active; });
+}
+
+void run_on_present(std::function<void(ID3D11DeviceContext *)> task) {
+  present_tasks_.access([&task](std::queue<present_task> &tasks) {
+    tasks.push(std::move(task));
+  });
 }
 
 struct component final : client_component {
