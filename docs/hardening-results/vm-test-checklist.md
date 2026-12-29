@@ -44,19 +44,40 @@ means a crash at startup.
       and the line at the bottom explains it. Enter launches and Esc exits.
 - [ ] A map whose title in `workshop.json` is `%s%n ## ###x` shows exactly that
       text.
-- [ ] An item without a file in `%LOCALAPPDATA%\boiii\cache\mod_previews` shows
+- [ ] An item without a file in `previews_steam`, `previews_mods` or
+      `previews_usermaps` inside `%LOCALAPPDATA%\boiii\cache` shows
       `[ NO SIGNAL ]`. After the game has reached its main menu once, its
       picture is there.
+- [ ] Turn on **Keep launcher open**, delete `cache\official_previews` and every
+      other folder in `cache` with `previews` in its name, and launch. The cards
+      show `[ NO SIGNAL ]`. Wait for the game's main menu, then click the
+      launcher: the pictures appear without restarting it. While neither window
+      is touched, Process Monitor shows no repeated file access by the launcher.
 - [ ] After the game has reached its main menu without a mod loaded, the console
       says how many map pictures it saved, and `cache\official_previews` holds a
       PNG with the right picture and colors for each installed official map. The
       launcher then shows them. The next start saves nothing.
+- [ ] Delete `cache\official_previews` and repeat that with DXVK's `d3d11.dll`
+      next to the game's exe, with ReShade, and with the Steam overlay on. The
+      game must not crash. The console may say that it could not save pictures,
+      or that the game has none loaded, but every PNG it does save is right.
 - [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
       not change the picture of Shadows of Evil.
-- [ ] With the launcher closed, replace cached previews with a text file, a
-      cut-off PNG, a PNG of 4000x4000 pixels, a file over 4 MiB, and a link to a
-      good PNG made with `mklink`. Each shows `[ NO SIGNAL ]` and the launcher
-      keeps working.
+- [ ] Copy a mod to `mods\copycat`, give it another picture, and set the
+      `PublisherID` in its `workshop.json` to the number of an item subscribed
+      to in Steam. After a game start, the launcher shows each with its own
+      picture, and the Steam item still has its own in the game's Mods and
+      Workshop menus. The copycat may show the Steam item's picture there,
+      because the menus only know its ID.
+- [ ] A Steam item whose `PublisherID` is not its folder number, and an added
+      map or mod with a `PublisherID` that no other item has, show their picture
+      in the launcher and in the game's menus.
+- [ ] With the launcher and the game closed, replace cached previews of added
+      items with a text file, a cut-off PNG, a PNG of 4000x4000 pixels, a file
+      over 4 MiB, and a link to a good PNG made with `mklink`. Each shows
+      `[ NO SIGNAL ]` and the launcher keeps working. After the game has reached
+      its main menu, each has its picture back, the file that the link pointed
+      to is unchanged, and no `.tmp` file is left.
 - [ ] **Launch** starts the game and it reaches the main menu. If it doesn't,
       suspect the hooks in `patch_unsafe_lua_functions` first, above all the two
       `require` loaders. Their addresses are not verified.

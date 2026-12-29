@@ -29,6 +29,9 @@ inline bool write_file(const std::filesystem::path &file,
   return write_file_bytes(file, reinterpret_cast<const uint8_t *>(data.data()),
                           data.size(), append);
 }
+// Writes a temporary file next to it and renames that when it is complete, so
+// that stopping halfway can't leave a broken file. False if anything failed.
+bool replace_file(const std::filesystem::path &file, const std::string &data);
 bool read_file(const std::filesystem::path &file, std::string *data);
 std::string read_file(const std::filesystem::path &file);
 size_t file_size(const std::filesystem::path &file);

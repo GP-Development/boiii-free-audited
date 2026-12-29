@@ -247,7 +247,7 @@ void test_installed_items() {
   std::filesystem::remove_all(root);
   const std::filesystem::path usermaps = root / "usermaps";
   const std::filesystem::path mods = root / "mods";
-  const std::filesystem::path steam = root / "steam";
+  const std::filesystem::path steam = root / "311210";
   const std::filesystem::path zone = root / "zone";
 
   write(usermaps / "zm_titled" / "zone" / "workshop.json",
@@ -291,7 +291,9 @@ void test_installed_items() {
          "Verr\xC3\xBC"
          "ckt map official;");
   assert(items.back().folder == "zm_asylum");
-  assert(items.back().preview_id == "zm_asylum");
+  assert(items.back().preview ==
+         (preview_file{OFFICIAL_PREVIEWS_FOLDER, "zm_asylum"}));
+  assert(items.front().preview == (preview_file{"previews_steam", "100"}));
   // Every official name must be usable as a preview file name
   for (const official_map &map : OFFICIAL_MAPS) {
     assert(utils::content_id::is_valid(map.file));
@@ -300,50 +302,85 @@ void test_installed_items() {
   assert(list_installed_items(root / "none", {}, {}, {}).empty());
   std::filesystem::remove_all(root);
 }
-void test_preview_ids() {
-  const std::filesystem::path root =
-      std::filesystem::temp_directory_path() / "boiii_launcher_preview_test";
-  std::filesystem::remove_all(root);
-  const auto local = [&root](const std::string &name, const std::string &json) {
-    const std::filesystem::path folder = root / name;
-    write(folder / "zone" / "workshop.json", json);
-    return find_preview_id(folder, false);
+void test_preview_files() {
+  const std::filesystem::path root = "somewhere";
+  const std::filesystem::path steam = root / "content" / "311210";
+  const auto file = [](const std::string_view folder, const std::string &name) {
+    return std::optional(preview_file{folder, name});
   };
-  const auto with_id = [](const std::string &id) {
-    return R"({"Title":"a","Description":"b","FolderName":"c","PublisherID":)" +
-           id + "}";
-  };
+  // The same name in every place, without sharing a file
+  assert(find_preview_file(steam / "456") == file("previews_steam", "456"));
+  assert(find_preview_file(root / "mods" / "456") ==
+         file("previews_mods", "456"));
+  assert(find_preview_file(root / "usermaps" / "456") ==
+         file("previews_usermaps", "456"));
+  assert(find_preview_file(root / "usermaps" / "My map-1.2") ==
+         file("previews_usermaps", "My map-1.2"));
 
-  // The game replaces the folder's name only if all four texts are there
-  assert(find_preview_id(root / "zm_none", false) == "zm_none");
-  assert(local("zm_id", with_id("\"123\"")) == "123");
-  assert(local("zm_number", with_id("123")) == "zm_number");
-  assert(local("zm_partial", R"({"PublisherID":"123"})") == "zm_partial");
-  assert(local("zm_broken", "{") == "zm_broken");
-  write(root / "zm_outside" / "workshop.json", with_id("\"123\""));
-  assert(find_preview_id(root / "zm_outside", false) == "zm_outside");
+  // Not an item, or not one of Steam's numbers
+  assert(!find_preview_file(root / "other" / "456"));
+  assert(!find_preview_file("456"));
+  assert(!find_preview_file(""));
+  assert(!find_preview_file(root / "mods" / ""));
+  assert(!find_preview_file(steam / "zm_id"));
+  assert(!find_preview_file(steam / "4 5"));
 
   // Names that could leave the cache folder or open something else
-  for (const char *id :
-       {R"("")", R"("..")", R"("../../x")", R"("a/b")", R"("a\\b")", R"("C:x")",
-        R"("NUL")", R"("com1.x")", R"("a\u0000b")", R"("a ")", R"("%s%n##")",
-        R"("\u00e9")"}) {
-    assert(local("zm_bad", with_id(id)).empty());
+  for (const char *name : {"..", ".", "NUL", "com1.x", "a ", "a.", "%s%n##",
+                           "C:x", "\xC3\xA9", " a"}) {
+    assert(!find_preview_file(root / "mods" / name));
   }
-  assert(find_preview_id(root / "%s%n##", false).empty());
+  assert(find_preview_file(root / "mods" / std::string(63, 'a')));
+  assert(!find_preview_file(root / "mods" / std::string(64, 'a')));
 
-  // Cut off like the game does it
-  const std::string longest(31, 'a');
-  assert(local("zm_long", with_id('"' + longest + "bc\"")) == longest);
-  assert(local(longest, with_id("\"123\"")) == "123");
-  assert(local(longest + "b", with_id("\"123\"")) == longest);
+  // What workshop.json says doesn't matter
+  const std::filesystem::path disk =
+      std::filesystem::temp_directory_path() / "boiii_launcher_preview_test";
+  std::filesystem::remove_all(disk);
+  const std::string claims_456 =
+      R"({"Title":"a","Description":"b","FolderName":"c","PublisherID":"456"})";
+  write(disk / "mods" / "copycat" / "zone" / "workshop.json", claims_456);
+  write(disk / "311210" / "789" / "workshop.json", claims_456);
+  const std::vector<installed_item> items = list_installed_items(
+      disk / "usermaps", disk / "mods", disk / "311210", disk / "zone");
+  assert(items.size() == 2);
+  assert(items[0].preview == file("previews_mods", "copycat"));
+  assert(items[1].preview == file("previews_steam", "789"));
+  std::filesystem::remove_all(disk);
+}
 
-  // Steam's number, whatever the author wrote
-  write(root / "456" / "workshop.json", with_id("\"123\""));
-  assert(find_preview_id(root / "456", true) == "456");
-  assert(find_preview_id(root / "zm_id", true).empty());
-  assert(find_preview_id(root / "4 5", true).empty());
-  std::filesystem::remove_all(root);
+void test_preview_ids() {
+  const preview_file mod{"previews_mods", "copycat"};
+  const preview_file map{"previews_usermaps", "zm_map"};
+  const preview_file steam{"previews_steam", "456"};
+  const preview_file other{"previews_steam", "789"};
+  const auto check = [](const std::vector<preview_item> &items,
+                        const std::string &id) {
+    const auto ids = assign_preview_ids(items);
+    const auto found = ids.find(id);
+    return found == ids.end() ? std::nullopt : std::optional(found->second);
+  };
+
+  // Works for the ID from workshop.json, which the menus use
+  assert(check({{map, "123"}}, "123") == map);
+  assert(check({{map, "zm_map"}}, "zm_map") == map);
+  assert(check({{other, "123"}}, "123") == other);
+  assert(check({{map, "123"}}, "999") == std::nullopt);
+
+  // Claiming another item's ID doesn't take it over, in any order
+  assert(check({{mod, "456"}, {other, "456"}, {steam, "456"}}, "456") == steam);
+  assert(check({{steam, "456"}, {other, "456"}, {mod, "456"}}, "456") == steam);
+  assert(check({{mod, "456"}, {steam, ""}}, "456") == steam);
+  assert(check({{mod, "zm_map"}, {map, "zm_map"}}, "zm_map") == map);
+  // Nor does a folder in the game's folder that is named like Steam's
+  assert(check({{{"previews_mods", "456"}, "456"}, {steam, "456"}}, "456") ==
+         steam);
+  // Without the real one, the first is shown, which is also what would load
+  assert(check({{mod, "123"}, {map, "123"}}, "123") == mod);
+
+  assert(assign_preview_ids({{mod, "../x"}}).size() == 1);
+  assert(assign_preview_ids({{mod, ""}}).size() == 1);
+  assert(assign_preview_ids({}).empty());
 }
 
 void test_preview_sizes() {
@@ -375,6 +412,81 @@ void test_preview_sizes() {
   const crop tall = crop_to_fill({100, 200}, 50, 50);
   assert(tall.top == 0.25F && tall.bottom == 0.75F);
   assert(tall.left == 0.0F && tall.right == 1.0F);
+}
+
+std::string png_chunk(const std::string &type, const std::string &content) {
+  const auto number = [](const uint32_t value) {
+    std::string bytes;
+    for (int shift = 24; shift >= 0; shift -= 8) {
+      bytes += static_cast<char>(static_cast<uint8_t>(value >> shift));
+    }
+    return bytes;
+  };
+  return number(static_cast<uint32_t>(content.size())) + type + content +
+         number(png_checksum(type + content));
+}
+
+// The pixels are not real ones, because nothing here decodes them
+std::string make_png(const std::string &size, const std::string &pixels) {
+  return "\x89PNG\r\n\x1A\n" +
+         png_chunk("IHDR", size + std::string("\x08\x06\0\0\0", 5)) +
+         png_chunk("IDAT", pixels) + png_chunk("IEND", "");
+}
+
+void test_saved_previews() {
+  assert(fit_preview({640, 360}) == (image_size{640, 360}));
+  assert(fit_preview({1920, 1080}) == (image_size{640, 360}));
+  assert(fit_preview({64, 64}) == (image_size{64, 64}));
+  assert(fit_preview({100, 8192}) == (image_size{15, 1280}));
+  assert(fit_preview({1000, 8192}) == (image_size{156, 1280}));
+  assert(fit_preview({8192, 1}) == (image_size{640, 1}));
+  assert(fit_preview({1, 8192}) == (image_size{1, 1280}));
+  assert(fit_preview({UINT32_MAX, UINT32_MAX}) == (image_size{640, 640}));
+
+  // The standard check value of this checksum
+  static_assert(png_checksum("123456789") == 0xCBF43926);
+
+  const std::string size("\0\0\x02\x80\0\0\x01\x68", 8); // 640x360
+  const std::string good = make_png(size, "pixels");
+  assert(is_intact_preview(good));
+
+  // Cut off anywhere, or with any byte changed or added
+  for (size_t length = 0; length < good.size(); ++length) {
+    assert(!is_intact_preview(good.substr(0, length)));
+    std::string changed = good;
+    changed[length] = static_cast<char>(changed[length] ^ 0x10);
+    assert(!is_intact_preview(changed));
+  }
+  assert(!is_intact_preview(good + "x"));
+  assert(!is_intact_preview("text"));
+  assert(!is_intact_preview(std::string(100, '\0')));
+
+  // Whole, but not a picture or not one of an allowed size
+  const std::string start = "\x89PNG\r\n\x1A\n";
+  const std::string header =
+      png_chunk("IHDR", size + std::string("\x08\x06\0\0\0", 5));
+  const std::string pixels = png_chunk("IDAT", "pixels");
+  const std::string end = png_chunk("IEND", "");
+  assert(is_intact_preview(start + header + pixels + end));
+  assert(!is_intact_preview(start + header + end));
+  assert(!is_intact_preview(start + pixels + end));
+  assert(!is_intact_preview(start + pixels + header + end));
+  assert(!is_intact_preview(start + header + header + pixels + end));
+  assert(!is_intact_preview(start + png_chunk("IHDR", size) + pixels + end));
+  for (const std::string &bad :
+       {std::string("\0\0\x02\x81\0\0\x01\x68", 8), // 641 wide
+        std::string("\0\0\x02\x80\0\0\x05\x01", 8), // 1281 high
+        std::string("\0\0\0\0\0\0\x01\x68", 8),
+        std::string("\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 8)}) {
+    assert(!is_intact_preview(make_png(bad, "pixels")));
+  }
+  assert(!is_intact_preview(
+      make_png(size, std::string(MAX_PREVIEW_FILE_SIZE, 'x'))));
+
+  // A part that claims to be longer than the file
+  std::string too_long = good;
+  too_long.replace(8, 4, "\xFF\xFF\xFF\xFF");
+  assert(!is_intact_preview(too_long));
 }
 
 void test_recent_cache() {
@@ -444,8 +556,10 @@ int main() {
   test_limit_characters();
   test_appearance();
   test_installed_items();
+  test_preview_files();
   test_preview_ids();
   test_preview_sizes();
+  test_saved_previews();
   test_recent_cache();
   test_filter();
   test_layout();
