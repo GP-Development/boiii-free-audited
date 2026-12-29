@@ -62,10 +62,12 @@ means a crash at startup.
       or that the game has none loaded, but every PNG it does save is right.
 - [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
       not change the picture of Shadows of Evil.
-- [ ] With the launcher closed, replace cached previews with a text file, a
-      cut-off PNG, a PNG of 4000x4000 pixels, a file over 4 MiB, and a link to a
-      good PNG made with `mklink`. Each shows `[ NO SIGNAL ]` and the launcher
-      keeps working.
+- [ ] With the launcher and the game closed, replace cached previews of added
+      items with a text file, a cut-off PNG, a PNG of 4000x4000 pixels, a file
+      over 4 MiB, and a link to a good PNG made with `mklink`. Each shows
+      `[ NO SIGNAL ]` and the launcher keeps working. After the game has reached
+      its main menu, each has its picture back, the file that the link pointed
+      to is unchanged, and no `.tmp` file is left.
 - [ ] **Launch** starts the game and it reaches the main menu. If it doesn't,
       suspect the hooks in `patch_unsafe_lua_functions` first, above all the two
       `require` loaders. Their addresses are not verified.

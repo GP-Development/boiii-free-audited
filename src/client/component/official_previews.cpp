@@ -500,18 +500,7 @@ bool save(const std::string &map, const rgba_image &image) {
     return false;
   }
 
-  // Renamed when complete, so that closing the game halfway can't leave a
-  // broken picture that is never replaced
-  const std::filesystem::path path = preview_path(map);
-  std::filesystem::path unfinished = path;
-  unfinished += ".tmp";
-  std::error_code error;
-  if (!utils::io::write_file(unfinished, png) ||
-      std::filesystem::file_size(unfinished, error) != png.size() || error) {
-    return false;
-  }
-  std::filesystem::rename(unfinished, path, error);
-  return !error;
+  return utils::io::replace_file(preview_path(map), png);
 }
 
 std::optional<compressed_image> copy_on_present(const job &item) {

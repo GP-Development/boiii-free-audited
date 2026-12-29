@@ -377,6 +377,81 @@ void test_preview_sizes() {
   assert(tall.left == 0.0F && tall.right == 1.0F);
 }
 
+std::string png_chunk(const std::string &type, const std::string &content) {
+  const auto number = [](const uint32_t value) {
+    std::string bytes;
+    for (int shift = 24; shift >= 0; shift -= 8) {
+      bytes += static_cast<char>(static_cast<uint8_t>(value >> shift));
+    }
+    return bytes;
+  };
+  return number(static_cast<uint32_t>(content.size())) + type + content +
+         number(png_checksum(type + content));
+}
+
+// The pixels are not real ones, because nothing here decodes them
+std::string make_png(const std::string &size, const std::string &pixels) {
+  return "\x89PNG\r\n\x1A\n" +
+         png_chunk("IHDR", size + std::string("\x08\x06\0\0\0", 5)) +
+         png_chunk("IDAT", pixels) + png_chunk("IEND", "");
+}
+
+void test_saved_previews() {
+  assert(fit_preview({640, 360}) == (image_size{640, 360}));
+  assert(fit_preview({1920, 1080}) == (image_size{640, 360}));
+  assert(fit_preview({64, 64}) == (image_size{64, 64}));
+  assert(fit_preview({100, 8192}) == (image_size{15, 1280}));
+  assert(fit_preview({1000, 8192}) == (image_size{156, 1280}));
+  assert(fit_preview({8192, 1}) == (image_size{640, 1}));
+  assert(fit_preview({1, 8192}) == (image_size{1, 1280}));
+  assert(fit_preview({UINT32_MAX, UINT32_MAX}) == (image_size{640, 640}));
+
+  // The standard check value of this checksum
+  static_assert(png_checksum("123456789") == 0xCBF43926);
+
+  const std::string size("\0\0\x02\x80\0\0\x01\x68", 8); // 640x360
+  const std::string good = make_png(size, "pixels");
+  assert(is_intact_preview(good));
+
+  // Cut off anywhere, or with any byte changed or added
+  for (size_t length = 0; length < good.size(); ++length) {
+    assert(!is_intact_preview(good.substr(0, length)));
+    std::string changed = good;
+    changed[length] = static_cast<char>(changed[length] ^ 0x10);
+    assert(!is_intact_preview(changed));
+  }
+  assert(!is_intact_preview(good + "x"));
+  assert(!is_intact_preview("text"));
+  assert(!is_intact_preview(std::string(100, '\0')));
+
+  // Whole, but not a picture or not one of an allowed size
+  const std::string start = "\x89PNG\r\n\x1A\n";
+  const std::string header =
+      png_chunk("IHDR", size + std::string("\x08\x06\0\0\0", 5));
+  const std::string pixels = png_chunk("IDAT", "pixels");
+  const std::string end = png_chunk("IEND", "");
+  assert(is_intact_preview(start + header + pixels + end));
+  assert(!is_intact_preview(start + header + end));
+  assert(!is_intact_preview(start + pixels + end));
+  assert(!is_intact_preview(start + pixels + header + end));
+  assert(!is_intact_preview(start + header + header + pixels + end));
+  assert(!is_intact_preview(start + png_chunk("IHDR", size) + pixels + end));
+  for (const std::string &bad :
+       {std::string("\0\0\x02\x81\0\0\x01\x68", 8), // 641 wide
+        std::string("\0\0\x02\x80\0\0\x05\x01", 8), // 1281 high
+        std::string("\0\0\0\0\0\0\x01\x68", 8),
+        std::string("\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 8)}) {
+    assert(!is_intact_preview(make_png(bad, "pixels")));
+  }
+  assert(!is_intact_preview(
+      make_png(size, std::string(MAX_PREVIEW_FILE_SIZE, 'x'))));
+
+  // A part that claims to be longer than the file
+  std::string too_long = good;
+  too_long.replace(8, 4, "\xFF\xFF\xFF\xFF");
+  assert(!is_intact_preview(too_long));
+}
+
 void test_recent_cache() {
   recent_cache<std::string> cache(2);
   assert(cache.find(1) == nullptr);
@@ -446,6 +521,7 @@ int main() {
   test_installed_items();
   test_preview_ids();
   test_preview_sizes();
+  test_saved_previews();
   test_recent_cache();
   test_filter();
   test_layout();

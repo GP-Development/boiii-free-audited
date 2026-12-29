@@ -24,6 +24,7 @@
 #include <utils/content_id.hpp>
 
 #include "official_maps.hpp"
+#include "preview_files.hpp"
 
 namespace launcher {
 // Launch options
@@ -509,30 +510,6 @@ inline std::string find_preview_id(const std::filesystem::path &folder,
   id.resize(std::min(id.size(), MAX_GAME_ID_LENGTH));
   return utils::content_id::is_valid(id) ? id : std::string{};
 }
-
-// The game writes previews at most 640 wide and keeps their shape. Twice as
-// high as wide is more than any real one needs. An image of that size takes
-// 3.1 MiB without any compression.
-constexpr uint32_t MAX_PREVIEW_WIDTH = 640;
-constexpr uint32_t MAX_PREVIEW_HEIGHT = 1280;
-constexpr uint64_t MAX_PREVIEW_FILE_SIZE = 4 * 1024 * 1024;
-
-constexpr bool is_preview_file_size_allowed(const uint64_t size) {
-  return size > 0 && size <= MAX_PREVIEW_FILE_SIZE;
-}
-
-constexpr bool is_preview_size_allowed(const uint32_t width,
-                                       const uint32_t height) {
-  return width > 0 && width <= MAX_PREVIEW_WIDTH && height > 0 &&
-         height <= MAX_PREVIEW_HEIGHT;
-}
-
-struct image_size {
-  uint32_t width{};
-  uint32_t height{};
-
-  bool operator==(const image_size &) const = default;
-};
 
 // The smallest size with the same shape that still covers the area. Never
 // larger than the image. All sizes must be at least 1.

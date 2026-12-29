@@ -48,6 +48,23 @@ bool write_file_bytes(const std::filesystem::path &file, const uint8_t *data,
   return false;
 }
 
+bool replace_file(const std::filesystem::path &file, const std::string &data) {
+  std::filesystem::path unfinished = file;
+  unfinished += ".tmp";
+  std::error_code error;
+  // If something put a link there, writing would change the file it points to
+  std::filesystem::remove(unfinished, error);
+  if (write_file(unfinished, data) &&
+      std::filesystem::file_size(unfinished, error) == data.size() && !error) {
+    std::filesystem::rename(unfinished, file, error);
+    if (!error) {
+      return true;
+    }
+  }
+  std::filesystem::remove(unfinished, error);
+  return false;
+}
+
 std::string read_file(const std::filesystem::path &file) {
   std::string data;
   read_file(file, &data);
