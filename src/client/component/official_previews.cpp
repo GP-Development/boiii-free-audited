@@ -3,6 +3,7 @@
 #include "gpu.hpp"
 #include "imgui_overlay.hpp"
 #include "scheduler.hpp"
+#include "workshop/workshop.hpp"
 
 #include <launcher/official_maps.hpp>
 #include <loader/component_loader.hpp>
@@ -176,18 +177,37 @@ bool is_usable(const D3D11_TEXTURE2D_DESC &info) {
           info.Format == DXGI_FORMAT_BC7_UNORM_SRGB);
 }
 
-// The image's texture, if it is loaded
+// The image's texture, if it is loaded.
+//
+// Known risk: the game can release the view after its address is read and
+// before AddRef. Nothing in this project shows which thread or lock controls
+// that. Gfx_ReleaseImageTextures and GfxImage_AssignDefaultTexture are replaced
+// by versions here and take no lock, their callers inside the game are unknown,
+// and so is how the game's texture streaming swaps textures. So the gap is only
+// kept short: AddRef follows directly after the two reads it depends on, and
+// update() stays away while zones load or unload.
 ComPtr<ID3D11Texture2D> find_texture(const GfxImage *address,
                                      const void *view_table) {
   if (!is_image(address)) {
     return nullptr;
   }
-  const std::optional<GfxImage> image = read_memory<GfxImage>(address);
-  if (!image || !is_shader_view(image->texture.basemap, view_table)) {
+  const auto *const slot =
+      reinterpret_cast<::ID3D11ShaderResourceView *const *>(
+          &address->texture.basemap);
+  const auto found = read_memory<::ID3D11ShaderResourceView *>(slot);
+  if (!found || !is_shader_view(*found, view_table)) {
     return nullptr;
   }
-  const ComPtr<::ID3D11ShaderResourceView> view =
-      reinterpret_cast<::ID3D11ShaderResourceView *>(image->texture.basemap);
+  // The game holds a reference too, so a count of 1 means that it let go of the
+  // view first. A changed address means that it may have. Then the view may be
+  // destroyed already, and releasing it could destroy it twice. Giving up the
+  // reference instead leaks at most this one view.
+  if ((*found)->AddRef() <= 1 ||
+      read_memory<::ID3D11ShaderResourceView *>(slot) != found) {
+    return nullptr;
+  }
+  ComPtr<::ID3D11ShaderResourceView> view;
+  view.Attach(*found);
   ComPtr<::ID3D11Resource> resource;
   ComPtr<ID3D11Texture2D> texture;
   view->GetResource(&resource);
@@ -514,6 +534,10 @@ bool update() {
 
   // A mod can replace the game's pictures, and these are kept for good
   if (!gpu::on_main_menu() || game::ugc::UGC_ActiveMod_Loaded()) {
+    return scheduler::COND_CONTINUE;
+  }
+  // Images are released with their zone. See find_texture.
+  if (workshop::are_xzones_loading()) {
     return scheduler::COND_CONTINUE;
   }
   if (!missing) {
