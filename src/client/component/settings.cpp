@@ -1,5 +1,6 @@
 #include <std_include.hpp>
 
+#include "dvars.hpp"
 #include "scheduler.hpp"
 
 #include <game/utils.hpp>
@@ -14,16 +15,20 @@ namespace settings {
 using namespace game;
 namespace {
 
+// A flag only counts for the running game: the config keeps what the player
+// chose in the game's settings
 void apply_flags() {
   for (flag_setting *setting : ALL_SETTINGS) {
-    // The guest edition has no console window, so -fulllogs does nothing there.
-    // The setting itself stays registered: both editions save to the same
-    // config, and boiii.exe would lose its value otherwise.
-    if (edition::IS_GUEST && setting == &full_logs_flag) {
+    // The guest edition doesn't use these saved values: it has no console
+    // window, and no menu to turn script error logging off again. They stay
+    // registered because both editions save to the same config, and boiii.exe
+    // would lose its values otherwise.
+    if (edition::IS_GUEST &&
+        (setting == &full_logs_flag || setting == &log_script_errors_flag)) {
       continue;
     }
     if (setting->dvar && utils::flags::has_flag(setting->flag)) {
-      setting->dvar.set(true);
+      dvars::override_for_session(setting->dvar, true);
     }
   }
 }

@@ -8,6 +8,7 @@
 #include <game/impl/sv/sv.hpp>
 #include <game/utils.hpp>
 
+#include <component/cheat_state.hpp>
 #include <component/command.hpp>
 #include <component/game_event.hpp>
 #include <component/name.hpp>
@@ -58,11 +59,9 @@ void gscr_noclip(scriptInstance_t inst, scr_entref_t *entref) {
     Scr_ObjectError(inst, "noclip can only be called on a player");
     return;
   }
-  int32_t &flags =
-      *reinterpret_cast<int32_t *>(reinterpret_cast<uint8_t *>(ent->client) +
-                                   game::select<uint32_t>(0x16FE4, 0x16FF4));
-  flags ^= 1;
-  Scr_AddInt(inst, flags & 1);
+  int32_t &flags = cheat_state::get_client_flags(ent->client);
+  flags ^= cheat_state::NOCLIP_BIT;
+  Scr_AddInt(inst, flags & cheat_state::NOCLIP_BIT);
 }
 
 namespace gscr_settag {

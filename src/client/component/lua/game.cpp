@@ -3,6 +3,7 @@
 #include <game/ui_scripting/execution.hpp>
 #include <game/utils.hpp>
 
+#include <component/cheat_state.hpp>
 #include <component/currency.hpp>
 #include <component/getinfo.hpp>
 #include <component/gpu.hpp>
@@ -87,6 +88,27 @@ luaReturnCount_e setgpupreference(lua_State *luaVM) {
 
 luaReturnCount_e ishost(lua_State *luaVM) {
   return call(luaVM, []() -> bool { return getinfo::is_host(); });
+}
+
+// The god mode and noclip commands only switch between on and off, so the menu
+// has to ask which one it is
+luaReturnCount_e isgodactive(lua_State *luaVM) {
+  return call(luaVM, [](const game::ClientNum_t client_num) -> bool {
+    const game::level::gentity_t *player =
+        getinfo::is_host() ? game::level::client_ent(client_num) : nullptr;
+    return player && player->client &&
+           (player->flags & cheat_state::GOD_BITS) != 0;
+  });
+}
+
+luaReturnCount_e isnoclipactive(lua_State *luaVM) {
+  return call(luaVM, [](const game::ClientNum_t client_num) -> bool {
+    const game::level::gentity_t *player =
+        getinfo::is_host() ? game::level::client_ent(client_num) : nullptr;
+    return player && player->client &&
+           (cheat_state::get_client_flags(player->client) &
+            cheat_state::NOCLIP_BIT) != 0;
+  });
 }
 
 luaReturnCount_e purchasecodpoints(lua_State *luaVM) {
@@ -386,6 +408,8 @@ public:
   void post_unpack() override {
     static constexpr const luaL_Reg GameLibrary[] = {
         lua_state::luaL_LoggedReg<"game", "ishost", ishost>(),
+        lua_state::luaL_LoggedReg<"game", "isgodactive", isgodactive>(),
+        lua_state::luaL_LoggedReg<"game", "isnoclipactive", isnoclipactive>(),
         lua_state::luaL_LoggedReg<"game", "purchasecodpoints",
                                   purchasecodpoints>(),
         lua_state::luaL_LoggedReg<"game", "setstoreprice", setstoreprice>(),

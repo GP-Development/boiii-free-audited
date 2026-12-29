@@ -151,6 +151,11 @@ effects as soon as you change them. `-launch` skips the window, which also helps
 if Direct3D 11 doesn't work. All game settings, such as graphics and key binds,
 are in the game itself. The launcher does not read or change them.
 
+An option that also exists in the game's settings, such as skipping intro
+videos, only counts for the game you start with it. Turn it off in the launcher
+and the game goes back to what you chose in its own settings. The same goes for
+**Safe mode**: your display mode and vsync come back the next time.
+
 **Developer console** and **Allow cheats** are off unless you turn them on here
 or with `-console` and `-cheats`. You can also allow cheats in the game's
 settings, but only until you close the game. While cheats are off, speed,
@@ -264,7 +269,7 @@ dedicated servers.
 | `-windowed`           | Launch in windowed mode.                                                                                                                                                                                                                     |
 | `-borderless`         | Launch in borderless fullscreen mode.                                                                                                                                                                                                        |
 | `-noflipmodel`        | Keep the game's original presentation in windowed and borderless mode.                                                                                                                                                                       |
-| `-safe`               | Launch in safe mode (disable mods).                                                                                                                                                                                                          |
+| `-safe`               | Start in a window with vsync off. Your own display settings come back the next time.                                                                                                                                                         |
 | `-console`            | Allow typing commands, in the in-game console (`~`) and in the console window. Without it the in-game console stays closed and the window only shows messages. A dedicated server always takes commands.                                     |
 | `-nologs`             | Disable all patches to developer console.                                                                                                                                                                                                    |
 | `-fulllogs`           | Disable console buffer size limit.                                                                                                                                                                                                           |
@@ -280,6 +285,8 @@ dedicated servers.
 | `-nobranding`         | Disable BOIII watermark and console prefix.                                                                                                                                                                                                  |
 | `-nocinematics`       | Disable playing all cinematics.                                                                                                                                                                                                              |
 | `-log-script-errors`  | Log all script errors, regardless of severity or `developer` dvar value.                                                                                                                                                                     |
+| `-script-debug`       | Add extra checks for faulty or slow GSC code, also on a dedicated server.                                                                                                                                                                    |
+| `-xpbar`              | Show an XP progress bar in Multiplayer and Zombies.                                                                                                                                                                                          |
 | `-noratelimit`        | Disable rate limiting in dedicated server.                                                                                                                                                                                                   |
 | `-quiet-crash`        | On crash, disable message box and minidump directory popups.                                                                                                                                                                                 |
 | `-mitigatepacketspam` | In dedicated server, attempt to reduce unnecessary reliable command packets sent by some custom maps' scripts. Fixes Kowloon and Daybreak client load-in failures.                                                                           |

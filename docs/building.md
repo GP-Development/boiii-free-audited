@@ -110,6 +110,10 @@ the file:
 - `tests/flags_test.cpp`: launch options, for both versions
 - `tests/message_log_test.cpp`: the client version's log file
 - `tests/ui_scripts_edition_test.lua`: the settings menus, for both versions
+- `tests/setting_values_test.lua`: decimal settings, and god mode and noclip in
+  the tweaks menu
+- `tests/session_overrides_test.cpp`: launch options don't replace saved
+  settings
 
 ## Pinned tools
 
