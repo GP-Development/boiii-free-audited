@@ -5,6 +5,7 @@
 #include <game/utils.hpp>
 #include <loader/component_loader.hpp>
 
+#include <edition.hpp>
 #include <utils/flags.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
@@ -15,18 +16,35 @@ namespace {
 
 void apply_flags() {
   for (flag_setting *setting : ALL_SETTINGS) {
+    // The guest edition has no console window, so -fulllogs does nothing there.
+    // The setting itself stays registered: both editions save to the same
+    // config, and boiii.exe would lose its value otherwise.
+    if (edition::IS_GUEST && setting == &full_logs_flag) {
+      continue;
+    }
     if (setting->dvar && utils::flags::has_flag(setting->flag)) {
       setting->dvar.set(true);
     }
   }
 }
 
+#ifndef BOIII_GUEST
 // Cheats also apply to everyone in a match you host, so they are never
 // remembered: every start begins with what the launcher or -cheats says.
 // Configs saved by older versions can still turn them on, so this has to run
 // after those are loaded.
 void reset_allow_cheats() {
   allow_cheats_flag.dvar.set(utils::flags::has_flag(allow_cheats_flag.flag));
+}
+#endif
+
+// Whether the player's choice is kept for the next start
+bool is_saved([[maybe_unused]] const flag_setting *setting) {
+#ifdef BOIII_GUEST
+  return true;
+#else
+  return setting != &allow_cheats_flag;
+#endif
 }
 
 // The engine's XP scale dvars aren't saved, so these keep the player's choice
@@ -66,9 +84,9 @@ public:
   void post_unpack() override {
     for (flag_setting *setting : ALL_SETTINGS) {
       setting->dvar = game::register_dvar_bool(setting->dvar_name, false,
-                                               setting == &allow_cheats_flag
-                                                   ? game::dvarFlags_e::NONE
-                                                   : game::dvarFlags_e::ARCHIVE,
+                                               is_saved(setting)
+                                                   ? game::dvarFlags_e::ARCHIVE
+                                                   : game::dvarFlags_e::NONE,
                                                setting->description);
     }
 
@@ -102,7 +120,9 @@ public:
     scheduler::once(
         [] {
           apply_flags();
+#ifndef BOIII_GUEST
           reset_allow_cheats();
+#endif
           apply_xp_scales();
           game::Dvar_SetModifiedCallback(boiii_xpScale, handle_xp_scale_change);
           game::Dvar_SetModifiedCallback(boiii_gunXpScale,

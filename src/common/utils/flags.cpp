@@ -1,4 +1,5 @@
 #include "flags.hpp"
+#include <algorithm>
 #include <unordered_map>
 
 namespace utils::flags {
@@ -80,8 +81,23 @@ std::vector<std::string> remove_engine_args(int32_t argc, char *argv[]) {
   return result;
 }
 
-int32_t parse_flags(int argc, char *argv[]) {
-  const std::vector<std::string> filtered_args = remove_engine_args(argc, argv);
+// "-name", "--name" or either with "=value"
+bool names_option(std::string_view argument,
+                  const std::span<const std::string_view> names) {
+  if (!argument.starts_with('-')) {
+    return false;
+  }
+  argument.remove_prefix(argument.starts_with("--") ? 2 : 1);
+  return std::ranges::find(names, argument.substr(0, argument.find('='))) !=
+         names.end();
+}
+
+int32_t parse_flags(int argc, char *argv[],
+                    const std::span<const std::string_view> removed) {
+  std::vector<std::string> filtered_args = remove_engine_args(argc, argv);
+  std::erase_if(filtered_args, [removed](const std::string &argument) {
+    return names_option(argument, removed);
+  });
   program.add_argument("-dedicated", "--dedicated")
       .help("Launch as a dedicated server")
       .default_value(false)
@@ -242,6 +258,10 @@ int32_t parse_flags(int argc, char *argv[]) {
 #ifndef NDEBUG
   add_debug_profile_arguments();
 #endif
+
+  for (const std::string_view name : removed) {
+    program[name].hidden();
+  }
 
   try {
     program.parse_known_args(filtered_args);

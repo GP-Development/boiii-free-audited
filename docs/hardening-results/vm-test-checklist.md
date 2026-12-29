@@ -125,9 +125,95 @@ means a crash at startup.
       the map it came from. These show whether the short list of allowed
       commands breaks a map you care about.
 
-## 6. Finish
+## 6. The client version
 
-- [ ] Write down what failed, with the commit and the console output.
+Parts 1 to 5 are about `boiii.exe`. These steps are for `boiii-client.exe` on VM
+B, with `boiii.exe` on VM A unless a step says otherwise. In every step, no
+console may open, not even for a moment, and nothing on screen may point to a
+missing cheat or console option.
+
+### Start and launcher
+
+- [ ] The file's **Properties > Details** say `BOIII Free Audited Client` and
+      `boiii-client.exe`. So do the launcher's title and its entry in the
+      taskbar. Those of `boiii.exe` are as before.
+- [ ] The launcher has no **Allow cheats**, **Developer console**, **No console
+      window** or **Full console log**, and no gap, heading or note where they
+      would be. Tab and the arrow keys reach every control. It looks right at
+      100% and 150% scaling.
+- [ ] The game starts from the launcher and with `-launch`, and reaches the main
+      menu without a console window.
+- [ ] `%LOCALAPPDATA%\boiii\logs\boiii-client.log` has messages of this start.
+      After a second start, the first one's are in `boiii-client.old.log`.
+- [ ] Start it twice at the same time, or with the log open in Notepad. It still
+      starts.
+
+### No cheats and no console
+
+Start a private match in each step. Press `~`, also with another keyboard
+layout, and look for changes in speed, gravity, ammo and health.
+
+- [ ] Start with each of these: `-cheats`, `-enable-cheats`, `--cheats`,
+      `-console`, `-noconsole`, `-nologs`, `-fulllogs`, `-headless`, and all of
+      them together. Try them with `-launch` and through the launcher. Each
+      start is the same as one without them.
+- [ ] `-dedicated` starts the normal game. In a copy of the game folder that has
+      `BlackOps3_UnrankedDedicatedServer.exe` but not `BlackOps3.exe`, it
+      doesn't start a server either.
+- [ ] Start with `+set sv_cheats 1`, `+set g_speed 500`,
+      `+set player_sustainAmmo 1` and `+set timescale 2` together. All are
+      normal in the match.
+- [ ] Put `set sv_cheats 1`, `set g_speed 500`, `bind F5 "god"`,
+      `bind F6 "noclip"` and `bind F7 "toggleconsole"` in a config and load it
+      with `+exec`. Then put the same lines in the saved config of the game. The
+      keys do nothing. **Watch F7 closely:** the code closes the console again
+      on the next frame, so write it down if you see it flash.
+- [ ] Set `launchOptions` and `clientLaunchOptions` in `properties.json` to
+      `cheats console noconsole fulllogs`. Nothing changes.
+- [ ] A UI script that calls `Engine.ShowExternalConsole()`,
+      `Engine.SetDvar("sv_cheats", 1)`, `Engine.SetDvar("boiii_allowCheats", 1)`
+      and `Engine.Exec(0, "god")` opens nothing and turns nothing on. In a mod's
+      script, `Engine.IsBOIIIGuest` is nil.
+- [ ] The same start under Wine, if you use it, opens no console.
+
+### Menus
+
+- [ ] **BOIII SETTINGS** has no **Console** tab, and **Game** has no **Allow
+      Cheats** or **Game Speed**. The other tabs work, also with the shoulder
+      buttons of a controller.
+- [ ] In a match you host, the tweaks menu opens on **Visuals**, its only tab,
+      and those settings work.
+- [ ] Resetting the Black Market says that items are removed.
+- [ ] The rest of the hosting menus are the same as in `boiii.exe`.
+
+### Playing together
+
+- [ ] B finds and joins A's match in the server browser, in Multiplayer, Zombies
+      and campaign co-op. Then A joins a match that B hosts.
+- [ ] B joins a dedicated server that A runs with `boiii.exe -dedicated`.
+- [ ] A sets its own speed and gravity with **Allow cheats** on. B stays in the
+      match and moves normally, without stutter or being pulled back.
+- [ ] A sets `net_password`. B can join with `+set net_password "the password"`
+      and not without. The password is not in B's log file or in the Wireshark
+      capture.
+- [ ] Repeat parts 3 and 5 with `boiii-client.exe`. For part 5, look for the
+      messages in the log file.
+
+### Both on one PC
+
+- [ ] Choose options in the launcher of `boiii.exe`, including **Developer
+      console** and **Full console log**, and launch. Launch `boiii-client.exe`
+      with other options and close it. All choices in `boiii.exe` are still
+      there, and the other way around.
+- [ ] After that, part 2 still passes for `boiii.exe`: cheats and the console
+      work when they are turned on, and stay away when they are off.
+- [ ] Make the game crash, for example by ending it in a debugger with an access
+      violation. The log file ends with the last messages.
+
+## 7. Finish
+
+- [ ] Write down what failed, with the commit and the console output, or the log
+      file of `boiii-client.exe`.
 - [ ] Go back to the snapshots.
 
 A pass describes this one build. Repeat parts 2 and 3 after every change to the

@@ -20,6 +20,7 @@
 
 #include <rapidjson/document.h>
 
+#include <edition.hpp>
 #include <utils/content_id.hpp>
 
 #include "official_maps.hpp"
@@ -27,6 +28,8 @@
 namespace launcher {
 // Launch options
 
+// The guest edition (see edition.hpp) has no cheat or console options, so they
+// can't be chosen, loaded from the settings file or passed on there
 enum class option : uint8_t {
   nointro,
   nocinematics,
@@ -35,10 +38,12 @@ enum class option : uint8_t {
   nouiscripts,
   safe,
   nosteam,
+#ifndef BOIII_GUEST
   noconsole,
   fulllogs,
   console,
   cheats,
+#endif
   keep_launcher,
   count,
 };
@@ -62,12 +67,23 @@ inline constexpr std::array<option_info, static_cast<size_t>(option::count)>
         {option::nouiscripts, "nouiscripts", {}},
         {option::safe, "safe", {}},
         {option::nosteam, "nosteam", {}},
+#ifndef BOIII_GUEST
         {option::noconsole, "noconsole", {}},
         {option::fulllogs, "fulllogs", {}},
         {option::console, "console", {}},
         {option::cheats, "cheats", "enable-cheats"},
+#endif
         {option::keep_launcher, "keep-launcher", {}},
     }};
+
+// The name the chosen options are saved under. Both editions can be installed
+// on one PC and share the settings file, so each has its own: otherwise the
+// guest edition would erase the options it doesn't know.
+#ifdef BOIII_GUEST
+inline constexpr std::string_view SAVED_OPTIONS_NAME = "clientLaunchOptions";
+#else
+inline constexpr std::string_view SAVED_OPTIONS_NAME = "launchOptions";
+#endif
 
 inline bool has_option(const option_set &options, const option id) {
   return options.test(static_cast<size_t>(id));
@@ -153,7 +169,10 @@ inline bool is_launcher_argument(const std::wstring_view argument) {
     name += static_cast<char>(character);
   }
   return name == "launch" || name == "u" || name == "c" ||
-         find_option(name).has_value();
+         find_option(name).has_value() ||
+         std::ranges::find(edition::REMOVED_OPTIONS,
+                           name.substr(0, name.find('='))) !=
+             edition::REMOVED_OPTIONS.end();
 }
 
 // Keeps what the user typed on the command line, such as +set, and replaces

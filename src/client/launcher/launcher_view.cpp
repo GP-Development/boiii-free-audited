@@ -2,6 +2,8 @@
 
 #include "launcher_view.hpp"
 
+#include <edition.hpp>
+
 #include <cfloat>
 #include <cmath>
 
@@ -123,6 +125,7 @@ constexpr option_row COMPATIBILITY_ROWS[] = {
     {option::nosteam, "Bypass Steam",
      "Starts without connecting to the Steam client."},
 };
+#ifndef BOIII_GUEST
 constexpr option_row ADVANCED_ROWS[] = {
     {option::noconsole, "No console window",
      "Hides the separate console window. Messages are still logged."},
@@ -134,10 +137,14 @@ constexpr option_row ADVANCED_ROWS[] = {
      "Allows commands such as god and noclip, also for players in your match."},
 };
 constexpr const char *CHEATS_NOTE = "Also affects players you host";
+constexpr size_t ADVANCED_ROW_COUNT = std::size(ADVANCED_ROWS);
+#else
+constexpr size_t ADVANCED_ROW_COUNT = 0;
+#endif
 
 // Every option but "keep window open", which has its own place below
 static_assert(std::size(STARTUP_ROWS) + std::size(COMPATIBILITY_ROWS) +
-                  std::size(ADVANCED_ROWS) + 1 ==
+                  ADVANCED_ROW_COUNT + 1 ==
               LAUNCH_OPTIONS.size());
 
 // Font sizes
@@ -504,8 +511,9 @@ void draw_title_buttons(const painter &paint, view_result &result) {
 }
 
 void draw_header(const painter &paint, const std::string_view version) {
-  const float right = paint.text_width("BOIII Free Audited ", SMALL_TEXT);
-  paint.text(34, 32, "BOIII Free Audited", SMALL_TEXT, paint.colors().dim);
+  const float right =
+      paint.text_width(std::string{edition::NAME} + " ", SMALL_TEXT);
+  paint.text(34, 32, edition::NAME, SMALL_TEXT, paint.colors().dim);
   paint.text(34 + right, 32, version, SMALL_TEXT, paint.colors().dim);
   draw_title(paint, 34, 51, 3, 0, "CALL OF DUTY", false);
   draw_title(paint, 34, 80, 8, 1, "BLACK OPS III", true);
@@ -529,7 +537,12 @@ float draw_options(const painter &paint, view_state &state,
   y += HEADING;
   for (const option_row &row : rows) {
     const bool on = has_option(state.options, row.id);
+#ifdef BOIII_GUEST
+    constexpr bool warn = false;
+    constexpr const char *CHEATS_NOTE = "";
+#else
     const bool warn = row.id == option::cheats;
+#endif
     const float height = warn ? ROW_WITH_NOTE : ROW;
     ImGui::PushID(static_cast<int32_t>(row.id));
     if (draw_toggle(paint, "option",
@@ -549,7 +562,9 @@ void draw_option_groups(const painter &paint, view_state &state,
   float y = LEFT_COLUMN.top;
   y = draw_options(paint, state, "STARTUP", STARTUP_ROWS, y, help);
   y = draw_options(paint, state, "COMPATIBILITY", COMPATIBILITY_ROWS, y, help);
+#ifndef BOIII_GUEST
   draw_options(paint, state, "ADVANCED", ADVANCED_ROWS, y, help);
+#endif
 }
 
 // Installed maps and mods

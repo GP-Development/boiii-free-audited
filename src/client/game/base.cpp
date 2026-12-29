@@ -1,8 +1,11 @@
 #include <std_include.hpp>
 
 #include "base.hpp"
+#include <edition.hpp>
 #include <utils/flags.hpp>
 #include <utils/nt.hpp>
+
+#include <format>
 
 namespace game {
 namespace {
@@ -10,8 +13,10 @@ const utils::nt::library &get_host_library() {
   static const utils::nt::library host_library = [] {
     utils::nt::library host{};
     if (!host || host == utils::nt::library::get_by_address(get_engine_base)) {
-      throw std::runtime_error("Invalid host application - Make sure you place "
-                               "Boiii.exe next to BlackOps3.exe!");
+      throw std::runtime_error(
+          std::format("Invalid host application - Make sure you place {} next "
+                      "to BlackOps3.exe!",
+                      edition::IS_GUEST ? edition::EXE_NAME : "Boiii.exe"));
     }
 
     return host;

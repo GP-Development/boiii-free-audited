@@ -22,6 +22,7 @@ affiliated with or supported by its team. See
 - [Prerequisites](#prerequisites)
 - [Install Instructions](#install-instructions)
 - [Launcher](#launcher)
+- [Client Version](#client-version)
 - [Loading Mods & Custom Maps](#loading-mods--custom-maps)
 - [Command Line Arguments](#command-line-arguments)
 - [Hosting a Dedicated Server](#hosting-a-dedicated-server)
@@ -59,6 +60,10 @@ experience.
 Use a `boiii.exe` built from this repository, not one from upstream's releases.
 Upstream's build replaces itself and its data files with whatever its server
 sends.
+
+There are two versions. Use `boiii.exe` to host games, and to play with every
+option. Use `boiii-client.exe` to join games: see
+[Client Version](#client-version).
 
 This build has no updater and does not download its own files. To update, build
 the version you want and install its `data` folder with it.
@@ -142,8 +147,43 @@ are in the game itself. The launcher does not read or change them.
 
 **Developer console** and **Allow cheats** are off unless you turn them on here
 or with `-console` and `-cheats`. You can also allow cheats in the game's
-settings, but only until you close the game. While cheats are off, the speed,
-gravity, game speed and infinite ammo settings are locked too.
+settings, but only until you close the game. While cheats are off, speed,
+gravity, game speed and ammo stay at their normal values.
+
+---
+
+## Client Version
+
+`boiii-client.exe` is the version for joining games. It plays the same maps,
+mods and modes as `boiii.exe`, joins games hosted with it, and has the same
+launcher and menus, without the cheat and console options:
+
+- Cheats are always off, also in a match you host yourself.
+- It has no in-game console and no console window.
+- It doesn't run as a dedicated server.
+
+This is part of the program and not a setting. It ignores the launch options
+`-cheats`, `-console`, `-noconsole`, `-nologs`, `-fulllogs`, `-headless` and
+`-dedicated`. It is meant to keep things simple for players. It is not an
+anti-cheat, and hosts can't tell which version a player uses.
+
+**Install** it like `boiii.exe`: put `boiii-client.exe` in the game folder and
+[install the data folder](docs/installing-data.md). Both versions can be on one
+PC. They use the same `data` folder, player name, identity and game settings, so
+use the same build for both. Each remembers its own launch options.
+
+**Join a game** with the **server browser** in the lobby menu, or through a
+party. If the host uses a [network password](docs/firewall.md#network-password),
+add it to the shortcut that starts the game.
+
+**Messages** go to a file, for when something doesn't work:
+`%LOCALAPPDATA%\boiii\logs\boiii-client.log`. The one from the previous start is
+`boiii-client.old.log`. Each file holds up to 8 MB. Nothing sends them anywhere.
+
+> [!WARNING]
+>
+> The log can hold player names, IP addresses and file paths. Read it before you
+> share it, and don't attach it to a public issue.
 
 ---
 
@@ -206,7 +246,9 @@ gravity, game speed and infinite ammo settings are locked too.
 
 ## Command Line Arguments
 
-Launch BOIII with these arguments for extra features:
+Launch BOIII with these arguments for extra features. The
+[client version](#client-version) ignores the ones for cheats, the console and
+dedicated servers.
 
 | Argument              | Description                                                                                                                                                                                                                                  |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -410,7 +452,8 @@ install any build tools.
    fork, enable workflows first.
 2. Select **Build**, then **Run workflow**.
 3. When the run finishes, download **boiii-Release** from the **Artifacts**
-   section.
+   section, or **boiii-client-Release** for the
+   [client version](#client-version).
 4. Check the download against the SHA-256 hashes on the run page.
 
 [docs/building.md](docs/building.md) explains each step and lists every build

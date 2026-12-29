@@ -1,6 +1,7 @@
 name: Build
 
-# The only supported way to build boiii.exe. See docs/building.md.
+# The only supported way to build boiii.exe and boiii-client.exe. See
+# docs/building.md.
 #
 # Uses "pull_request", never "pull_request_target", so code from a pull request
 # runs with a read-only token and no access to secrets.
@@ -112,12 +113,25 @@ jobs:
       - name: Build
         run: ninja "${env:CONFIGURATION}_x64" -Cbuild
 
+      # boiii-client.exe must be built without cheat and console options. The
+      # texts below only exist in the code for them, so finding one means it was
+      # built the wrong way. boiii.exe must have them, or this checks nothing.
+      - name: Check that boiii-client.exe has no cheat or console options
+        shell: bash
+        run: |
+          cd "build/bin/x64/${CONFIGURATION}"
+          for text in 'Allow cheats' 'boiii_allowCheats' 'Developer console' 'BOIII WinConsole'; do
+            grep --quiet --text --fixed-strings "$text" boiii.exe
+            if grep --quiet --text --fixed-strings "$text" boiii-client.exe; then
+              echo "::error::boiii-client.exe contains \"$text\""
+              exit 1
+            fi
+          done
+
       - name: Collect files and list their SHA-256 hashes
         shell: bash
         run: |
-          mkdir dist
-          cp "build/bin/x64/${CONFIGURATION}/boiii.exe" dist/
-          cp -r data dist/
+          mkdir -p dist/boiii dist/boiii-client
 
           # Parts of the toolchain come with the runner image and cannot be
           # pinned, so record what was used.
@@ -131,28 +145,43 @@ jobs:
             echo "Ninja: ${NINJA_VERSION}"
             echo "MSVC: $(tr -d '\r\n' < "$(cygpath -u "$VS_PATH")/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt")"
             echo "Windows SDKs: $(ls '/c/Program Files (x86)/Windows Kits/10/Include' | tr '\n' ' ')"
-          } > dist/BUILD-INFO.txt
+          } > "$RUNNER_TEMP/BUILD-INFO.txt"
 
-          cd dist
-          find . -type f -printf '%P\0' | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/SHA256SUMS.txt"
-          mv "$RUNNER_TEMP/SHA256SUMS.txt" SHA256SUMS.txt
+          # One folder, and one download, for each program
+          for program in boiii boiii-client; do
+            cp "build/bin/x64/${CONFIGURATION}/${program}.exe" "dist/${program}/"
+            cp -r data "$RUNNER_TEMP/BUILD-INFO.txt" "dist/${program}/"
 
-          # Also show the hashes on the run page, so the downloaded files can be
-          # compared with a copy that did not travel in the same zip.
-          {
-            echo "### ${CONFIGURATION}"
-            echo '```'
-            cat BUILD-INFO.txt
-            grep 'boiii\.exe$' SHA256SUMS.txt
-            sha256sum SHA256SUMS.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+            pushd "dist/${program}"
+            find . -type f -printf '%P\0' | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/SHA256SUMS.txt"
+            mv "$RUNNER_TEMP/SHA256SUMS.txt" SHA256SUMS.txt
+
+            # Also show the hashes on the run page, so the downloaded files can
+            # be compared with a copy that did not travel in the same zip.
+            {
+              echo "### ${program}-${CONFIGURATION}"
+              echo '```'
+              cat BUILD-INFO.txt
+              grep "[ *]${program}\.exe\$" SHA256SUMS.txt
+              sha256sum SHA256SUMS.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            popd
+          done
 
       - name: Upload boiii.exe, data and hash list
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: boiii-${{ matrix.configuration }}
-          path: dist/
+          path: dist/boiii/
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: Upload boiii-client.exe, data and hash list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boiii-client-${{ matrix.configuration }}
+          path: dist/boiii-client/
           include-hidden-files: true
           if-no-files-found: error
 
@@ -161,4 +190,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: boiii-${{ matrix.configuration }}-symbols
-          path: build/bin/x64/${{ matrix.configuration }}/boiii.pdb
+          path: |
+            build/bin/x64/${{ matrix.configuration }}/boiii.pdb
+            build/bin/x64/${{ matrix.configuration }}/boiii-client.pdb

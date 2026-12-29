@@ -15,6 +15,7 @@
 #include <component/toast.hpp>
 #include <loader/component_loader.hpp>
 
+#include <edition.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
 
@@ -89,7 +90,10 @@ void gscr_executecommand(scriptInstance_t inst) {
     next_log = now + 5s;
     game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
                           game::consoleLabel_e::DEFAULT,
-                          "[GSC] Blocked a script's console command: %s\n",
+                          edition::IS_GUEST
+                              ? "[GSC] Skipped a script's command: %s\n"
+                              : "[GSC] Blocked a script's console command: "
+                                "%s\n",
                           printable_command_name(cmd).c_str());
   }
 }

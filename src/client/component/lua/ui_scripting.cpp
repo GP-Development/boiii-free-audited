@@ -22,6 +22,7 @@
 #include <component/script.hpp>
 #include <component/toast.hpp>
 #include <component/workshop/workshop.hpp>
+#include <edition.hpp>
 
 #include "utils/pe.hpp"
 #include <utils/flags.hpp>
@@ -640,10 +641,23 @@ void start() {
     return;
   }
 
+  // Both editions share the data folder, so the scripts have to know which
+  // menus to build. Only there while they load: it isn't a dvar, so a config
+  // can't change it, and mods that look for BOIII can't find it later. It is
+  // about the menus alone, cheats are off in the guest edition whatever Lua
+  // does.
+  if (edition::IS_GUEST) {
+    get_globals()["Engine"]["IsBOIIIGuest"] = true;
+  }
+
   const utils::nt::library host{};
   const char *folder = game::is_server() ? "lobby_scripts/" : "ui_scripts/";
   load_scripts((game::get_data_path() / folder).string());
   load_scripts((game::get_boiii_dir_path() / folder).string());
+
+  if (edition::IS_GUEST) {
+    get_globals()["Engine"]["IsBOIIIGuest"] = *NilValue;
+  }
 }
 
 void try_start() {

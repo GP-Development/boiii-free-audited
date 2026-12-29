@@ -11,6 +11,7 @@
 #include "game/utils.hpp"
 
 #include <component/network_password.hpp>
+#include <edition.hpp>
 
 #include "handler.hpp"
 
@@ -565,8 +566,10 @@ void HandleJoinResponse(ControllerIndex_t controllerIndex,
                 sys::Sys_Milliseconds() + get_join_retryDelay().value_or(0);
             debug::LobbyDebug_JoinStateChanged(
                 join::s_joinNames->associating,
-                "host is temporarily unavailable but may be active "
-                "later. retrying..");
+                edition::IS_GUEST
+                    ? "host is not ready yet. retrying.."
+                    : "host is temporarily unavailable but may be active "
+                      "later. retrying..");
             spinner::LobbySpinner_Update_Impl(
                 spinner::SpinnerSystem::JOIN_PROGRESS, 2);
             join::s_join->state = join::JoinSourceState::ASSOCIATING;

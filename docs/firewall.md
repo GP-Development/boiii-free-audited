@@ -76,6 +76,10 @@ Run these in PowerShell as administrator. Change the path in the first line to
 where your `boiii.exe` is, and run that line again whenever you open a new
 window. The rules follow the path, so add them again if you move the file.
 
+If you also use `boiii-client.exe`, change the first line to its path and repeat
+steps 1 to 3. **Rules for one program don't cover the other**, so without this
+the client version is not kept off the internet by the firewall.
+
 ```powershell
 $exe = "C:\Games\Call of Duty Black Ops III\boiii.exe"
 ```
@@ -132,8 +136,8 @@ New-NetFirewallRule -DisplayName "BOIII block internet out" -Direction Outbound 
 )
 ```
 
-It only covers `boiii.exe`. Steam is a separate program and keeps its own
-access. The engine looks up no host names, see
+It only covers the program in `$exe`. Steam is a separate program and keeps its
+own access. The engine looks up no host names, see
 [Host names](technical/protocol/lobby.md#host-names).
 
 ### Checking and removing the rules
@@ -156,6 +160,16 @@ opens their lobby:
 ```
 net_password "several unrelated words"
 ```
+
+The [client version](../README.md#client-version) has no console to type this
+in. Add it to the end of the shortcut's **Target** instead:
+
+```
+"C:\Games\Call of Duty Black Ops III\boiii-client.exe" +set net_password "several unrelated words"
+```
+
+Other programs and people using that Windows account can read the password in
+the shortcut, and in the list of running programs while the game is open.
 
 The password is never sent. The host sends a random challenge, and the joining
 game answers with an HMAC-SHA-256 that needs the password. The host checks the

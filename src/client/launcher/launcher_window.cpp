@@ -4,6 +4,7 @@
 #include "launcher_window.hpp"
 #include "resource.hpp"
 
+#include <edition.hpp>
 #include <utils/nt.hpp>
 
 #include <cmath>
@@ -79,10 +80,12 @@ public:
     // how that monitor is scaled.
     POINT cursor{};
     GetCursorPos(&cursor);
-    window_ = CreateWindowExW(
-        WS_EX_APPWINDOW, WINDOW_CLASS, L"BOIII Free Audited",
-        WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX, cursor.x, cursor.y,
-        WINDOW_WIDTH, WINDOW_HEIGHT, nullptr, nullptr, module, nullptr);
+    window_ = CreateWindowExW(WS_EX_APPWINDOW, WINDOW_CLASS,
+                              edition::IS_GUEST ? L"BOIII Free Audited Client"
+                                                : L"BOIII Free Audited",
+                              WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX, cursor.x,
+                              cursor.y, WINDOW_WIDTH, WINDOW_HEIGHT, nullptr,
+                              nullptr, module, nullptr);
     if (window_ == nullptr) {
       UnregisterClassW(WINDOW_CLASS, module);
       throw std::runtime_error("Failed to open the launcher window");
@@ -135,8 +138,8 @@ public:
       throw std::runtime_error(std::format(
           "The launcher window needs Direct3D 11, which could not start "
           "(error {:#010x}).\n\nUpdating the graphics driver may help. To "
-          "start the game without the launcher, run boiii.exe with -launch.",
-          static_cast<uint32_t>(result)));
+          "start the game without the launcher, run {} with -launch.",
+          static_cast<uint32_t>(result), edition::EXE_NAME));
     }
 
     // Alt+Enter would switch the launcher to full screen

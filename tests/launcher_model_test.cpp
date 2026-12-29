@@ -1,6 +1,8 @@
-// Run from the repository root, with the rapidjson submodule checked out:
+// Run from the repository root, with the rapidjson submodule checked out. The
+// second command tests the launcher of boiii-client.exe:
 // clang-format off
 // g++ -std=c++20 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc/client -Isrc/common -isystem deps/rapidjson/include tests/launcher_model_test.cpp -o /tmp/launcher_model_test && /tmp/launcher_model_test
+// g++ -DBOIII_GUEST -std=c++20 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc/client -Isrc/common -isystem deps/rapidjson/include tests/launcher_model_test.cpp -o /tmp/launcher_model_guest_test && /tmp/launcher_model_guest_test
 // clang-format on
 
 #undef NDEBUG
@@ -27,8 +29,8 @@ void test_options() {
   }
 
   assert(parse_options("").none());
-  assert(parse_options("nointro  cheats") ==
-         options({option::nointro, option::cheats}));
+  assert(parse_options("nointro  safe") ==
+         options({option::nointro, option::safe}));
   // Window modes are no longer launcher options, so saved ones are dropped
   assert(parse_options("windowed borderless").none());
 
@@ -52,6 +54,11 @@ void test_command_line() {
   assert(quote_process_argument(L"c:\\a b\\") == L"\"c:\\a b\\\\\"");
 
   assert(is_launcher_argument(L"-launch"));
+  // Neither edition passes these on as they were typed. boiii.exe adds them
+  // back if they are chosen in the window.
+  assert(is_launcher_argument(L"-console"));
+  assert(is_launcher_argument(L"-noconsole"));
+  assert(is_launcher_argument(L"-fulllogs"));
   assert(is_launcher_argument(L"--cheats"));
   assert(is_launcher_argument(L"-enable-cheats"));
   assert(is_launcher_argument(L"-uw"));
@@ -67,12 +74,75 @@ void test_command_line() {
   // and one that is still on must appear once: argparse rejects duplicates
   assert(build_command_line(L"C:\\Black Ops III\\boiii.exe",
                             {L"+set", L"fs_game", L"my mod", L"-windowed",
-                             L"--cheats", L"-launch", L"-alias"},
-                            options({option::cheats, option::keep_launcher})) ==
+                             L"--safe", L"-nointro", L"-launch", L"-alias"},
+                            options({option::safe, option::keep_launcher})) ==
          L"\"C:\\Black Ops III\\boiii.exe\" +set fs_game \"my mod\" -windowed "
          L"-alias "
-         L"-launch -cheats");
+         L"-launch -safe");
 }
+
+#ifdef BOIII_GUEST
+// boiii-client.exe: cheat and console options can't be chosen, loaded or passed
+// on, whatever is saved or typed
+void test_edition() {
+  static_assert(edition::IS_GUEST);
+  constexpr std::string_view REMOVED[] = {"cheats", "enable-cheats", "console",
+                                          "noconsole", "fulllogs"};
+  assert(LAUNCH_OPTIONS.size() == 8);
+  for (const std::string_view name : REMOVED) {
+    assert(!find_option(name));
+    assert(parse_options(name).none());
+  }
+
+  // Options saved by boiii.exe, if they ever ended up here
+  const option_set loaded =
+      parse_options("nointro noconsole fulllogs console cheats enable-cheats");
+  assert(loaded == options({option::nointro}));
+  assert(format_options(loaded) == "nointro");
+
+  // Every option at once still passes on none of them
+  option_set all;
+  all.set();
+  assert(format_options(all) ==
+         "nointro nocinematics noforestcinematic ultrawide nouiscripts safe "
+         "nosteam keep-launcher");
+  assert(build_command_line(
+             L"C:\\boiii-client.exe",
+             {L"-c", L"-cheats", L"--cheats", L"-enable-cheats", L"-cheats=1",
+              L"--enable-cheats", L"-console", L"--console", L"-noconsole",
+              L"-fulllogs", L"-nologs", L"-headless", L"-dedicated",
+              L"--dedicated", L"+set", L"name", L"cheats", L"-alias"},
+             all) ==
+         L"\"C:\\boiii-client.exe\" +set name cheats -alias -launch -nointro "
+         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe "
+         L"-nosteam");
+
+  // boiii.exe saves under another name, so its choices are never overwritten
+  assert(SAVED_OPTIONS_NAME == "clientLaunchOptions");
+}
+#else
+// boiii.exe keeps every option, and saves them where it always did
+void test_edition() {
+  static_assert(!edition::IS_GUEST);
+  static_assert(edition::REMOVED_OPTIONS.empty());
+  assert(LAUNCH_OPTIONS.size() == 12);
+  assert(SAVED_OPTIONS_NAME == "launchOptions");
+  const option_set advanced = options(
+      {option::noconsole, option::fulllogs, option::console, option::cheats});
+  assert(parse_options("noconsole fulllogs console cheats") == advanced);
+  assert(parse_options("enable-cheats") == options({option::cheats}));
+  assert(format_options(advanced) == "noconsole fulllogs console cheats");
+
+  assert(
+      build_command_line(L"C:\\boiii.exe",
+                         {L"--cheats", L"-nologs", L"-headless", L"-dedicated"},
+                         advanced) ==
+      L"\"C:\\boiii.exe\" -nologs -headless -dedicated -launch -noconsole "
+      L"-fulllogs -console -cheats");
+  assert(build_command_line(L"C:\\boiii.exe", {L"-cheats", L"-console"}, {}) ==
+         L"\"C:\\boiii.exe\" -launch");
+}
+#endif
 
 void test_text() {
   assert(sanitize_player_name("  Bob \x01\xC3\xA9 ") == "Bob");
@@ -365,6 +435,7 @@ void test_layout() {
 int main() {
   test_options();
   test_command_line();
+  test_edition();
   test_text();
   test_limit_characters();
   test_appearance();
@@ -374,5 +445,6 @@ int main() {
   test_recent_cache();
   test_filter();
   test_layout();
-  std::puts("All launcher model tests passed");
+  std::printf("All launcher model tests passed (%s)\n",
+              std::string{edition::EXE_NAME}.c_str());
 }

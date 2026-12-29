@@ -13,7 +13,9 @@ first missing file, then exits. It does not go online.
 usually `C:\Users\<name>\AppData\Local\boiii\data`. A dedicated server uses the
 same location.
 
-Use the `data` folder from the same commit as your `boiii.exe`.
+Use the `data` folder from the same commit as your `boiii.exe` or
+`boiii-client.exe`. If both are on one PC they share this folder, so use the
+same build for both.
 
 ## Copy it
 

@@ -3,6 +3,8 @@
 #include "structs/structs.hpp"
 #include <utils/flags.hpp>
 
+#include <edition.hpp>
+
 namespace game {
 struct flag_setting {
   const char *dvar_name;
@@ -46,19 +48,27 @@ inline constinit flag_setting ultrawide_flag{
     .flag = "ultrawide",
     .description =
         "Use the full width of ultrawide screens (requires a restart)"};
+#ifndef BOIII_GUEST
+// Doesn't exist in the guest edition, so code that would let an option, config
+// or menu turn cheats on there doesn't compile
 inline constinit flag_setting allow_cheats_flag{
     .dvar_name = "boiii_allowCheats",
     .flag = "cheats",
     .description = "Allow cheat commands like noclip and god mode"};
+#endif
 inline constinit flag_setting xp_bar_flag{
     .dvar_name = "boiii_xpBar",
     .flag = "xpbar",
     .description = "Show an XP progress bar in Multiplayer and Zombies"};
 
 inline constexpr flag_setting *ALL_SETTINGS[] = {
-    &skip_intro_flag, &skip_cinematics_flag,   &skip_forest_cinematic_flag,
-    &full_logs_flag,  &log_script_errors_flag, &script_debug_flag,
-    &ultrawide_flag,  &allow_cheats_flag,      &xp_bar_flag,
+    &skip_intro_flag,   &skip_cinematics_flag,   &skip_forest_cinematic_flag,
+    &full_logs_flag,    &log_script_errors_flag, &script_debug_flag,
+    &ultrawide_flag,
+#ifndef BOIII_GUEST
+    &allow_cheats_flag,
+#endif
+    &xp_bar_flag,
 };
 
 inline bool skip_intro() { return skip_intro_flag.enabled(); }
@@ -70,5 +80,9 @@ inline bool full_logs() { return full_logs_flag.enabled(); }
 inline bool log_script_errors() { return log_script_errors_flag.enabled(); }
 inline bool script_debug() { return script_debug_flag.enabled(); }
 inline bool ultrawide() { return ultrawide_flag.enabled(); }
+#ifdef BOIII_GUEST
+constexpr bool cheats() { return false; }
+#else
 inline bool cheats() { return allow_cheats_flag.enabled(); }
+#endif
 } // namespace game

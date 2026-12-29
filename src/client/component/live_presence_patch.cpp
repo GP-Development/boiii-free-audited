@@ -2,6 +2,7 @@
 
 #include <loader/component_loader.hpp>
 
+#include <edition.hpp>
 #include <utils/hook.hpp>
 
 #include <game/utils.hpp>
@@ -23,7 +24,11 @@ void live_presence_party_stub(void *context_array, void *data_buffer) {
       if (!game::validate(party_count)) {
         // Zero the party count bits [6:2] to kill the overflow loop
         *ptr &= ~(0x1F << 2);
-        printf("[Live][Presence] Blocked malicious party_count: %d (max %d)\n",
+        printf(edition::IS_GUEST
+                   ? "[Live][Presence] Ignored invalid party_count: %d (max "
+                     "%d)\n"
+                   : "[Live][Presence] Blocked malicious party_count: %d (max "
+                     "%d)\n",
                static_cast<int32_t>(party_count),
                static_cast<int32_t>(game::lobby::MAX_PLAYERS));
         return;
