@@ -2,6 +2,7 @@
 
 #include "console.hpp"
 
+#include <edition.hpp>
 #include <resource.hpp>
 
 #include <game/utils.hpp>
@@ -22,6 +23,7 @@
 #include <utils/flags.hpp>
 #include <utils/hook.hpp>
 #include <utils/image.hpp>
+#include <utils/message_log.hpp>
 #include <utils/thread.hpp>
 
 #include "scheduler.hpp"
@@ -37,6 +39,9 @@
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <format>
+#include <mutex>
+#include <optional>
 #include <sstream>
 #include <unordered_set>
 #include <vector>
@@ -82,6 +87,10 @@ std::vector<std::string> tab_cycle_matches{};
 std::string tab_cycle_partial{};
 size_t tab_cycle_index{0};
 
+// The guest edition has no console, in the game or as a window, so everything
+// that would show one or run what is typed into it is left out while compiling.
+// Its messages go to a log file instead.
+#ifndef BOIII_GUEST
 bool hide_external_console() { return utils::flags::has_flag("noconsole"); }
 
 // Whether the player may type commands. A dedicated server is managed from its
@@ -964,6 +973,7 @@ bool try_autocomplete_dvar(const HWND input_hwnd) {
 
   return true;
 }
+#endif
 
 void print_message(const char *message) {
 #ifndef NDEBUG
@@ -1031,6 +1041,7 @@ void print_stub(const char *fmt, ...) {
   va_end(ap);
 }
 
+#ifndef BOIII_GUEST
 INT_PTR get_gray_brush() {
   static utils::image::object b(CreateSolidBrush(get_background_color()));
   return reinterpret_cast<INT_PTR>(b.get());
@@ -1356,6 +1367,7 @@ void sys_show_console_stub() {
     restore_input_caret();
   }
 }
+#endif
 
 utils::hook::detour cl_key_event_hook;
 
@@ -1383,6 +1395,42 @@ void block_ingame_console() {
   scheduler::loop(close_ingame_console, scheduler::pipeline::main);
 }
 
+#ifdef BOIII_GUEST
+constexpr uintmax_t MAX_LOG_SIZE = 8 * 1024 * 1024;
+std::mutex message_log_mutex;
+std::optional<utils::message_log::writer> message_log;
+
+// In the user's own profile, since it can hold player names and IP addresses
+void open_message_log() {
+  const std::filesystem::path folder = game::get_appdata_path() / "logs";
+  std::scoped_lock lock(message_log_mutex);
+  message_log.emplace(folder / "boiii-client.log",
+                      folder / "boiii-client.old.log", MAX_LOG_SIZE);
+  message_log->write(std::format("{} V{}, started {:%F %T} UTC\n",
+                                 edition::NAME, SHORTVERSION,
+                                 std::chrono::floor<std::chrono::seconds>(
+                                     std::chrono::system_clock::now())));
+}
+
+// Doesn't wait for the locks: a thread that crashed can hold them forever
+bool try_write_message_log() {
+  std::unique_lock log_lock(message_log_mutex, std::try_to_lock);
+  std::unique_lock pending_lock(pending_output_mutex, std::try_to_lock);
+  if (!log_lock || !pending_lock) {
+    return false;
+  }
+  const std::string output = std::exchange(pending_output, {});
+  pending_lock.unlock();
+  if (message_log && !output.empty()) {
+    message_log->write(output);
+  }
+  return true;
+}
+
+// Without these the engine makes its own console window, which takes commands
+void sys_create_console_stub(HINSTANCE) {}
+void sys_show_console_stub() {}
+#else
 void sys_create_console_stub(const HINSTANCE h_instance) {
   if (game::is_headless()) {
     return;
@@ -1522,6 +1570,7 @@ void sys_create_console_stub(const HINSTANCE h_instance) {
   append_text_with_severity(*game::s_wcd::hwndBuffer, text);
   resize_console_controls(*game::s_wcd::hWnd);
 }
+#endif
 } // namespace
 
 void print(const std::string &message) { queue_message(message.c_str()); }
@@ -1529,6 +1578,18 @@ void print(const std::string &message) { queue_message(message.c_str()); }
 bool is_ready() {
   return started.load(std::memory_order_seq_cst) && !terminate_runner;
 }
+
+#ifdef BOIII_GUEST
+void set_title(const std::string &) {}
+
+void flush() {
+  constexpr int32_t MAX_ATTEMPTS = 20;
+  for (int32_t i = 0; i < MAX_ATTEMPTS && !try_write_message_log(); ++i) {
+    std::this_thread::sleep_for(5ms);
+  }
+}
+#else
+void flush() {}
 
 void set_title(const std::string &title) {
   if (game::is_headless()) {
@@ -1538,6 +1599,7 @@ void set_title(const std::string &title) {
     PostMessageA(*game::s_wcd::hWnd, WM_SET_CONSOLE_TITLE, 0, 0);
   }
 }
+#endif
 
 namespace lua {
 using namespace game::lua;
@@ -1622,11 +1684,13 @@ luaReturnCount_e print_warning(lua_State *s) {
 }
 
 luaReturnCount_e show_external_console(lua_State *s) {
+#ifndef BOIII_GUEST
   // Without our own window (-nologs, Wine) this would open the game's, which
   // takes commands
   if (accepts_commands() || is_ready()) {
     game::sys::Sys_ShowConsole();
   }
+#endif
   lua_pushboolean(s, htrue);
   return luaReturnCount_e::ONE;
 }
@@ -1650,6 +1714,7 @@ void register_lua_libs() {
 struct component final : generic_component {
   DEFINE_COMPONENT_NAME("console");
 
+#ifndef BOIII_GUEST
   component() {
     SetConsoleTitleA("BOIII Free Audited V" SHORTVERSION);
 
@@ -1669,6 +1734,7 @@ struct component final : generic_component {
       freopen_s(&fp, "CONOUT$", "w", stderr);
     }
   }
+#endif
 
   void post_unpack() override {
     lua::register_lua_libs();
@@ -1683,6 +1749,16 @@ struct component final : generic_component {
       utils::hook::nop(Playlist_ParsePlaylists.offset(0x2209), 5);
     }
 
+#ifdef BOIII_GUEST
+    block_ingame_console();
+    static utils::hook::detour sys_create_console_hook;
+    sys_create_console_hook.create(game::sys::Sys_CreateConsole,
+                                   sys_create_console_stub);
+    static utils::hook::detour sys_show_console_hook;
+    sys_show_console_hook.create(game::sys::Sys_ShowConsole,
+                                 sys_show_console_stub);
+    start_message_log();
+#else
     if (!accepts_commands()) {
       block_ingame_console();
     }
@@ -1704,11 +1780,7 @@ struct component final : generic_component {
       return;
     }
 
-    utils::hook::jump(printf, print_stub);
-
-    utils::hook::jump(game::select(0x1422B9AC0, 0x1405976B0), queue_message);
-    utils::hook::nop(game::select(0x1422B9ADA, 0x1405976CA),
-                     2); // Print from every thread
+    hook_print_functions();
 
     terminate_runner = false;
     load_dvar_list();
@@ -1780,6 +1852,7 @@ struct component final : generic_component {
         },
         scheduler::pipeline::main);
 #endif
+#endif
   }
 
   void pre_destroy() override {
@@ -1793,9 +1866,44 @@ struct component final : generic_component {
     if (this->console_runner_.joinable()) {
       this->console_runner_.join();
     }
+
+    flush();
   }
 
 private:
+  static void hook_print_functions() {
+    utils::hook::jump(printf, print_stub);
+
+    utils::hook::jump(game::select(0x1422B9AC0, 0x1405976B0), queue_message);
+    utils::hook::nop(game::select(0x1422B9ADA, 0x1405976CA),
+                     2); // Print from every thread
+  }
+
+#ifdef BOIII_GUEST
+  // Runs whatever the launch options are, unlike the console window's -nologs
+  void start_message_log() {
+    open_message_log();
+    hook_print_functions();
+
+    terminate_runner = false;
+    this->message_runner_ =
+        utils::thread::create_named_thread("Message Log", [] {
+          while (!terminate_runner) {
+            {
+              std::unique_lock lock(pending_output_mutex);
+              pending_output_cv.wait_for(lock, 100ms, [] {
+                return !pending_output.empty() || terminate_runner;
+              });
+            }
+            try_write_message_log();
+            // Together, so a flood of messages doesn't write one at a time
+            std::this_thread::sleep_for(16ms);
+          }
+        });
+    started.store(true, std::memory_order_seq_cst);
+  }
+#endif
+
   std::thread console_runner_{};
   std::thread message_runner_{};
 };

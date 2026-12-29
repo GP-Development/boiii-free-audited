@@ -12,6 +12,7 @@
 #include <steam/steam.hpp>
 #include <steam/voice.hpp>
 
+#include "edition.hpp"
 #include "launcher/launcher.hpp"
 
 namespace {
@@ -333,8 +334,9 @@ std::filesystem::path get_game_path_file() {
 
 bool is_valid_game_folder(const std::filesystem::path &folder) {
   return std::filesystem::exists(folder / "BlackOps3.exe") ||
-         std::filesystem::exists(folder /
-                                 "BlackOps3_UnrankedDedicatedServer.exe");
+         (!edition::IS_GUEST &&
+          std::filesystem::exists(folder /
+                                  "BlackOps3_UnrankedDedicatedServer.exe"));
 }
 
 std::string find_steam_game_path() {
@@ -459,7 +461,7 @@ int main(int argc, char *argv[]) {
   srand(static_cast<uint32_t>(time(nullptr)) ^
         ~(GetTickCount() * GetCurrentProcessId()));
 
-  if (utils::flags::parse_flags(argc, argv) != 0) {
+  if (utils::flags::parse_flags(argc, argv, edition::REMOVED_OPTIONS) != 0) {
     return 1;
   }
 
@@ -486,18 +488,23 @@ int main(int argc, char *argv[]) {
           "BlackOps3_UnrankedDedicatedServer.exe"s;
 
       bool has_client = utils::io::file_exists(client_binary);
-      bool has_server = utils::io::file_exists(server_binary);
+      // The guest edition never runs a dedicated server, with -dedicated or
+      // without: servers always accept console commands
+      bool has_server =
+          !edition::IS_GUEST && utils::io::file_exists(server_binary);
 
       while (!has_client && !has_server) {
         if (!resolve_game_path()) {
           return 0;
         }
         has_client = utils::io::file_exists(client_binary);
-        has_server = utils::io::file_exists(server_binary);
+        has_server =
+            !edition::IS_GUEST && utils::io::file_exists(server_binary);
       }
 
       const bool is_server =
-          utils::flags::has_flag("dedicated") || (!has_client && has_server);
+          !edition::IS_GUEST &&
+          (utils::flags::has_flag("dedicated") || (!has_client && has_server));
 
       require_data_files();
 

@@ -2,6 +2,8 @@
 
 #include "flags.hpp"
 
+#include <edition.hpp>
+
 namespace game {
 
 bool extract_assets() {
@@ -85,7 +87,9 @@ bool alias() {
 }
 
 bool is_headless() {
-  static const bool headless = utils::flags::has_flag("headless");
+  // Headless opens a console window, which the guest edition doesn't have
+  static const bool headless =
+      !edition::IS_GUEST && utils::flags::has_flag("headless");
   return headless;
 }
 

@@ -730,46 +730,57 @@ resincludedirs({ path.join(common_proj.location, "src") })
 
 dependencies.imports()
 
-local client_proj = project("client")
-kind("WindowedApp")
-language("C++")
+-- One codebase, two programs. "client" is boiii.exe. "guest" is boiii-client.exe,
+-- the version for joining games: BOIII_GUEST leaves its cheat and console
+-- options out while compiling. See src/client/edition.hpp.
+local function game_project(name, target)
+  local client_proj = project(name)
+  kind("WindowedApp")
+  language("C++")
 
-filter({ "toolset: msc*" })
-buildoptions({ "-Qunused-arguments" })
-filter({})
+  filter({ "toolset: msc*" })
+  buildoptions({ "-Qunused-arguments" })
+  filter({})
 
-targetname("boiii")
+  targetname(target)
 
-pchheader("std_include.hpp")
-pchsource("src/client/std_include.cpp")
+  pchheader("std_include.hpp")
+  pchsource("src/client/std_include.cpp")
 
-files({
-  "./src/client/**.rc",
-  "./src/client/**.hpp",
-  "./src/client/**.cpp",
-  "./src/client/resources/**.*",
-})
-includedirs({
-  "./deps",
-  "./src/client",
-  "./src/common",
-  "./src",
-  -- version.h and version.hpp headers
-  "%{prj.location}/src",
-})
-resincludedirs({ path.join(client_proj.location, "src") })
+  files({
+    "./src/client/**.rc",
+    "./src/client/**.hpp",
+    "./src/client/**.cpp",
+    "./src/client/resources/**.*",
+  })
+  includedirs({
+    "./deps",
+    "./src/client",
+    "./src/common",
+    "./src",
+    -- version.h and version.hpp headers
+    "%{prj.location}/src",
+  })
+  resincludedirs({ path.join(client_proj.location, "src") })
 
-dependson({ "tlsdll" })
+  dependson({ "tlsdll" })
 
-links({ "common" })
+  links({ "common" })
 
-dependencies.imports()
-filter("toolset:msc*")
-linkoptions({ "/base:0x170000000" })
-filter({})
-filter("toolset:not msc*")
-linkoptions({ "-Wl,/base:0x170000000" })
-filter({})
+  dependencies.imports()
+  filter("toolset:msc*")
+  linkoptions({ "/base:0x170000000" })
+  filter({})
+  filter("toolset:not msc*")
+  linkoptions({ "-Wl,/base:0x170000000" })
+  filter({})
+end
+
+game_project("client", "boiii")
+
+game_project("guest", "boiii-client")
+defines({ "BOIII_GUEST" })
+resdefines({ "BOIII_GUEST" })
 
 local tlsdll_proj = project("tlsdll")
 kind("SharedLib")

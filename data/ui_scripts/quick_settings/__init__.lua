@@ -2,6 +2,9 @@ if Engine.GetCurrentMap() ~= "core_frontend" then
   return
 end
 
+-- boiii-client.exe has no cheats and no console, so it doesn't show their settings
+local isGuest = Engine.IsBOIIIGuest == true
+
 require("ui.uieditor.widgets.Lobby.Common.FE_TabBar")
 require("ui.uieditor.widgets.Scrollbars.verticalScrollbar")
 
@@ -322,49 +325,51 @@ DataSources.BoiiiQuickSettingsGame = DataSourceHelpers.ListSetup("BoiiiQuickSett
     )
   )
 
-  -- Game speed (timescale)
-  table.insert(
-    optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
-      controller,
-      "Game Speed",
-      "Adjust game speed. 1 = normal.",
-      "QuickSettings_timescale",
-      "timescale",
-      {
+  -- Game speed (timescale), which only changes with cheats on
+  if not isGuest then
+    table.insert(
+      optionsTable,
+      CoD.OptionsUtility.CreateDvarSettings(
+        controller,
+        "Game Speed",
+        "Adjust game speed. 1 = normal.",
+        "QuickSettings_timescale",
+        "timescale",
         {
-          option = "0.25x (Quarter)",
-          value = 0.25,
+          {
+            option = "0.25x (Quarter)",
+            value = 0.25,
+          },
+          {
+            option = "0.5x (Half)",
+            value = 0.5,
+          },
+          {
+            option = "1x (Normal)",
+            value = 1,
+            default = true,
+          },
+          {
+            option = "1.5x (Fast)",
+            value = 1.5,
+          },
+          {
+            option = "2x (Double)",
+            value = 2,
+          },
+          {
+            option = "4x (Quad)",
+            value = 4,
+          },
         },
-        {
-          option = "0.5x (Half)",
-          value = 0.5,
-        },
-        {
-          option = "1x (Normal)",
-          value = 1,
-          default = true,
-        },
-        {
-          option = "1.5x (Fast)",
-          value = 1.5,
-        },
-        {
-          option = "2x (Double)",
-          value = 2,
-        },
-        {
-          option = "4x (Quad)",
-          value = 4,
-        },
-      },
-      nil,
-      function(controller, optionModel, optionsList, dvarName, extraParam)
-        UpdateInfoModels(optionModel)
-        Engine.SetDvar(dvarName, optionModel.value)
-      end
+        nil,
+        function(controller, optionModel, optionsList, dvarName, extraParam)
+          UpdateInfoModels(optionModel)
+          Engine.SetDvar(dvarName, optionModel.value)
+        end
+      )
     )
-  )
+  end
 
   table.insert(
     optionsTable,
@@ -383,15 +388,17 @@ DataSources.BoiiiQuickSettingsGame = DataSourceHelpers.ListSetup("BoiiiQuickSett
     )
   )
 
-  table.insert(
-    optionsTable,
-    toggle(
-      controller,
-      "boiii_allowCheats",
-      "Allow Cheats",
-      "Allow cheat commands like noclip and god mode until you close the game. Only this setting can turn cheats on, maps and scripts can't."
+  if not isGuest then
+    table.insert(
+      optionsTable,
+      toggle(
+        controller,
+        "boiii_allowCheats",
+        "Allow Cheats",
+        "Allow cheat commands like noclip and god mode until you close the game. Only this setting can turn cheats on, maps and scripts can't."
+      )
     )
-  )
+  end
 
   return optionsTable
 end)
@@ -420,17 +427,19 @@ if DataSources.BotSettings then
   end
 end
 
-DataSources.BoiiiQuickSettingsConsole = DataSourceHelpers.ListSetup("BoiiiQuickSettingsConsole", function(controller)
-  return {
-    toggle(controller, "boiii_fullLogs", "Full Console Logs", "Show every log message in the console."),
-    toggle(
-      controller,
-      "boiii_logScriptErrors",
-      "Log Script Errors",
-      "Log every script error, including non-fatal ones."
-    ),
-  }
-end)
+if not isGuest then
+  DataSources.BoiiiQuickSettingsConsole = DataSourceHelpers.ListSetup("BoiiiQuickSettingsConsole", function(controller)
+    return {
+      toggle(controller, "boiii_fullLogs", "Full Console Logs", "Show every log message in the console."),
+      toggle(
+        controller,
+        "boiii_logScriptErrors",
+        "Log Script Errors",
+        "Log every script error, including non-fatal ones."
+      ),
+    }
+  end)
+end
 
 DataSources.BoiiiQuickSettingsXpBar = DataSourceHelpers.ListSetup("BoiiiQuickSettingsXpBar", function(controller)
   local function setting(name, description, dvar, options)
@@ -496,16 +505,19 @@ DataSources.BoiiiQuickSettingsTabs = DataSourceHelpers.ListSetup("BoiiiQuickSett
     }
   end
 
-  return {
+  local tabs = {
     { models = { tabIcon = CoD.buttonStrings.shoulderl }, properties = { m_mouseDisabled = true } },
     tab("STATS", "MPStatsSettings", "Stats"),
     tab("VIDEO", "BoiiiQuickSettingsVideo", "Video"),
     tab("GAME", "BoiiiQuickSettingsGame", "Game"),
     tab("CINEMATICS", "BoiiiQuickSettingsCinematics", "Cinematics"),
     tab("XP", "BoiiiQuickSettingsXpBar", "XP"),
-    tab("CONSOLE", "BoiiiQuickSettingsConsole", "Console"),
-    { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } },
   }
+  if not isGuest then
+    table.insert(tabs, tab("CONSOLE", "BoiiiQuickSettingsConsole", "Console"))
+  end
+  table.insert(tabs, { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } })
+  return tabs
 end, true)
 
 -- ── Quick Settings Menu ─────────────────────────────────────────────────────

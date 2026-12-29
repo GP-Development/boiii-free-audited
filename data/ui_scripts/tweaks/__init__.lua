@@ -9,6 +9,9 @@ pcall(function()
   end
 end)
 
+-- boiii-client.exe has no cheats, so it only shows the visual settings
+local isGuest = Engine.IsBOIIIGuest == true
+
 if isPrivateGame then
   local tweakNames = {
     g_speed = "Movement Speed",
@@ -61,8 +64,10 @@ if isPrivateGame then
   end
 
   local tweaksMenu = nil
-  Engine.SetDvar("boiii_tweakGod", 0)
-  Engine.SetDvar("boiii_tweakNoclip", 0)
+  if not isGuest then
+    Engine.SetDvar("boiii_tweakGod", 0)
+    Engine.SetDvar("boiii_tweakNoclip", 0)
+  end
 
   local function toggleCheat(command)
     return function(controller, optionModel, optionsList, dvarName, extraParam)
@@ -103,34 +108,115 @@ if isPrivateGame then
     )
   end
 
-  DataSources.BoiiiGameTweaks = DataSourceHelpers.ListSetup("BoiiiGameTweaks", function(controller)
-    local t = { allowCheatsSetting(controller) }
+  if not isGuest then
+    DataSources.BoiiiGameTweaks = DataSourceHelpers.ListSetup("BoiiiGameTweaks", function(controller)
+      local t = { allowCheatsSetting(controller) }
 
-    if Engine.DvarBool(nil, "boiii_allowCheats") then
+      if Engine.DvarBool(nil, "boiii_allowCheats") then
+        table.insert(
+          t,
+          CoD.OptionsUtility.CreateDvarSettings(
+            controller,
+            "God Mode",
+            "Take no damage.",
+            "GameTweaks_god",
+            "boiii_tweakGod",
+            onOffOptions("boiii_tweakGod"),
+            nil,
+            toggleCheat("god")
+          )
+        )
+        table.insert(
+          t,
+          CoD.OptionsUtility.CreateDvarSettings(
+            controller,
+            "Noclip",
+            "Fly through walls.",
+            "GameTweaks_noclip",
+            "boiii_tweakNoclip",
+            onOffOptions("boiii_tweakNoclip"),
+            nil,
+            toggleCheat("noclip")
+          )
+        )
+
+        table.insert(
+          t,
+          CoD.OptionsUtility.CreateDvarSettings(
+            controller,
+            "Infinite Ammo",
+            "Never run out of ammo.",
+            "GameTweaks_infiniteammo",
+            "player_sustainAmmo",
+            {
+              { option = "MENU_DISABLED", value = 0, default = true },
+              { option = "MENU_ENABLED", value = 1 },
+            },
+            nil,
+            updateDvar
+          )
+        )
+      end
+
+      return t
+    end)
+
+    DataSources.BoiiiGameTweaksMovement = DataSourceHelpers.ListSetup("BoiiiGameTweaksMovement", function(controller)
+      if not Engine.DvarBool(nil, "boiii_allowCheats") then
+        return { allowCheatsSetting(controller) }
+      end
+
+      local t = {}
+
+      local speedOptions = {}
+      local currentSpeed = 190
+      pcall(function()
+        currentSpeed = Engine.DvarInt(nil, "g_speed")
+      end)
+      for _, val in ipairs({ 100, 150, 190, 250, 300, 400, 500, 800 }) do
+        table.insert(speedOptions, {
+          option = val == 190 and "190 (Default)" or tostring(val),
+          value = val,
+          default = val == currentSpeed,
+        })
+      end
       table.insert(
         t,
         CoD.OptionsUtility.CreateDvarSettings(
           controller,
-          "God Mode",
-          "Take no damage.",
-          "GameTweaks_god",
-          "boiii_tweakGod",
-          onOffOptions("boiii_tweakGod"),
+          "Movement Speed",
+          "Player movement speed.",
+          "GameTweaks_gspeed",
+          "g_speed",
+          speedOptions,
           nil,
-          toggleCheat("god")
+          updateDvar
         )
       )
+
+      local gravityOptions = {}
+      local currentGravity = 800
+      pcall(function()
+        currentGravity = Engine.DvarInt(nil, "bg_gravity")
+      end)
+      for _, val in ipairs({ 50, 100, 200, 400, 800, 1200, 1600, 2000 }) do
+        table.insert(gravityOptions, {
+          option = val == 800 and "800 (Default)" or val <= 100 and val .. " (Moon)" or tostring(val),
+          value = val,
+          default = val == currentGravity,
+        })
+      end
       table.insert(
         t,
         CoD.OptionsUtility.CreateDvarSettings(
           controller,
-          "Noclip",
-          "Fly through walls.",
-          "GameTweaks_noclip",
-          "boiii_tweakNoclip",
-          onOffOptions("boiii_tweakNoclip"),
+          "Gravity",
+          "Lower = floaty, higher = heavy.",
+          "GameTweaks_gravity",
+          "bg_gravity",
+          gravityOptions,
           nil,
-          toggleCheat("noclip")
+          updateDvar
         )
       )
 
@@ -138,105 +224,26 @@ if isPrivateGame then
         t,
         CoD.OptionsUtility.CreateDvarSettings(
           controller,
-          "Infinite Ammo",
-          "Never run out of ammo.",
-          "GameTweaks_infiniteammo",
-          "player_sustainAmmo",
+          "Game Speed",
+          "Speed up or slow down the game.",
+          "GameTweaks_timescale",
+          "timescale",
           {
-            { option = "MENU_DISABLED", value = 0, default = true },
-            { option = "MENU_ENABLED", value = 1 },
+            { option = "0.25x (Slow Mo)", value = 0.25 },
+            { option = "0.5x (Half Speed)", value = 0.5 },
+            { option = "1x (Normal)", value = 1, default = true },
+            { option = "1.5x (Fast)", value = 1.5 },
+            { option = "2x (Double)", value = 2 },
+            { option = "4x (Chaos)", value = 4 },
           },
           nil,
           updateDvar
         )
       )
-    end
 
-    return t
-  end)
-
-  DataSources.BoiiiGameTweaksMovement = DataSourceHelpers.ListSetup("BoiiiGameTweaksMovement", function(controller)
-    if not Engine.DvarBool(nil, "boiii_allowCheats") then
-      return { allowCheatsSetting(controller) }
-    end
-
-    local t = {}
-
-    local speedOptions = {}
-    local currentSpeed = 190
-    pcall(function()
-      currentSpeed = Engine.DvarInt(nil, "g_speed")
+      return t
     end)
-    for _, val in ipairs({ 100, 150, 190, 250, 300, 400, 500, 800 }) do
-      table.insert(speedOptions, {
-        option = val == 190 and "190 (Default)" or tostring(val),
-        value = val,
-        default = val == currentSpeed,
-      })
-    end
-    table.insert(
-      t,
-      CoD.OptionsUtility.CreateDvarSettings(
-        controller,
-        "Movement Speed",
-        "Player movement speed.",
-        "GameTweaks_gspeed",
-        "g_speed",
-        speedOptions,
-        nil,
-        updateDvar
-      )
-    )
-
-    local gravityOptions = {}
-    local currentGravity = 800
-    pcall(function()
-      currentGravity = Engine.DvarInt(nil, "bg_gravity")
-    end)
-    for _, val in ipairs({ 50, 100, 200, 400, 800, 1200, 1600, 2000 }) do
-      table.insert(gravityOptions, {
-        option = val == 800 and "800 (Default)" or val <= 100 and val .. " (Moon)" or tostring(val),
-        value = val,
-        default = val == currentGravity,
-      })
-    end
-    table.insert(
-      t,
-      CoD.OptionsUtility.CreateDvarSettings(
-        controller,
-        "Gravity",
-        "Lower = floaty, higher = heavy.",
-        "GameTweaks_gravity",
-        "bg_gravity",
-        gravityOptions,
-        nil,
-        updateDvar
-      )
-    )
-
-    table.insert(
-      t,
-      CoD.OptionsUtility.CreateDvarSettings(
-        controller,
-        "Game Speed",
-        "Speed up or slow down the game.",
-        "GameTweaks_timescale",
-        "timescale",
-        {
-          { option = "0.25x (Slow Mo)", value = 0.25 },
-          { option = "0.5x (Half Speed)", value = 0.5 },
-          { option = "1x (Normal)", value = 1, default = true },
-          { option = "1.5x (Fast)", value = 1.5 },
-          { option = "2x (Double)", value = 2 },
-          { option = "4x (Chaos)", value = 4 },
-        },
-        nil,
-        updateDvar
-      )
-    )
-
-    return t
-  end)
+  end
 
   DataSources.BoiiiGameTweaksVisuals = DataSourceHelpers.ListSetup("BoiiiGameTweaksVisuals", function(controller)
     local t = {}
@@ -347,13 +354,16 @@ if isPrivateGame then
         properties = { tabId = dataSourceName, dataSourceName = dataSourceName },
       }
     end
-    return {
+    local tabs = {
       { models = { tabIcon = CoD.buttonStrings.shoulderl }, properties = { m_mouseDisabled = true } },
-      tab("CHEATS", "BoiiiGameTweaks"),
-      tab("MOVEMENT", "BoiiiGameTweaksMovement"),
-      tab("VISUALS", "BoiiiGameTweaksVisuals"),
-      { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } },
     }
+    if not isGuest then
+      table.insert(tabs, tab("CHEATS", "BoiiiGameTweaks"))
+      table.insert(tabs, tab("MOVEMENT", "BoiiiGameTweaksMovement"))
+    end
+    table.insert(tabs, tab("VISUALS", "BoiiiGameTweaksVisuals"))
+    table.insert(tabs, { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } })
+    return tabs
   end, true)
 
   require("ui.uieditor.widgets.Scrollbars.verticalScrollbar")
@@ -405,7 +415,7 @@ if isPrivateGame then
     self:addElement(panel)
 
     local sectionTitle = text(64, 560, 132, 158, orange)
-    sectionTitle:setText(Engine.Localize("Cheats"))
+    sectionTitle:setText(Engine.Localize(isGuest and "Visuals" or "Cheats"))
     local highlight = text(616, 1094, 178, 204, orange)
     local desc = text(616, 1094, 212, 232)
 
@@ -416,7 +426,7 @@ if isPrivateGame then
     list:setScale(0.72)
     list:setWidgetType(CoD.StartMenu_Options_Slider)
     list:setVerticalCount(10)
-    list:setDataSource("BoiiiGameTweaks")
+    list:setDataSource(isGuest and "BoiiiGameTweaksVisuals" or "BoiiiGameTweaks")
     list:setVerticalScrollbar(CoD.verticalScrollbar)
     list.verticalScrollbar:setLeftRight(true, false, 551, 561)
     self:addElement(list)

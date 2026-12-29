@@ -41,10 +41,13 @@ Engine.GetLootItems = function(controller, mode, first, count)
   return items
 end
 
+local isGuest = Engine.IsBOIIIGuest == true
+
 CoD.OverlayUtility.AddSystemOverlay("ResetBlackMarketConfirmation", {
   menuName = "SystemOverlay_Full",
   title = "RESET BLACK MARKET?",
-  description = "Locks every item you've collected again. Cryptokeys are kept.",
+  description = isGuest and "Removes every item you've collected. Cryptokeys are kept."
+    or "Locks every item you've collected again. Cryptokeys are kept.",
   categoryType = CoD.OverlayUtility.OverlayTypes.GenericMessage,
   listDatasource = function()
     DataSources.ResetBlackMarketConfirmationList = DataSourceHelpers.ListSetup(
@@ -60,7 +63,7 @@ CoD.OverlayUtility.AddSystemOverlay("ResetBlackMarketConfirmation", {
                   CoD.OverlayUtility.ShowToast(
                     "BlackMarketEquipped",
                     "COLLECTION RESET",
-                    "Every item locked",
+                    isGuest and "Every item removed" or "Every item locked",
                     "uie_t7_blackmarket_promo_cryptokeys"
                   )
                 else

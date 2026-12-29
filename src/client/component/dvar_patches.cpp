@@ -82,6 +82,29 @@ void reset_gameplay_dvars() {
   }
 }
 
+#ifdef BOIII_GUEST
+// The guest edition never has cheats. The engine creates its two cheat dvars
+// itself, and +set, +exec, a config or a script can try to change them, so they
+// are forced off once and then checked on every frame.
+void keep_cheats_off() {
+  static bool forced = false;
+  if (!*sv_cheats || !*dvar_cheats) {
+    return;
+  }
+  if (!forced) {
+    // First, while the engine still accepts changes to cheat dvars: +set could
+    // have changed these before cheats were off
+    reset_gameplay_dvars();
+    apply_cheats_setting({});
+    forced = true;
+    return;
+  }
+  // In case something replaced the callbacks. Doesn't touch the gameplay dvars:
+  // by now they can hold what the host of the match chose.
+  dvar_bool_modification_force<false>(*sv_cheats);
+  dvar_bool_modification_force<false>(*dvar_cheats);
+}
+#else
 void handle_allow_cheats_change(EngineDependentDvarMut dvar) {
   // First, while the engine still accepts changes to cheat dvars
   if (!game::cheats()) {
@@ -89,6 +112,7 @@ void handle_allow_cheats_change(EngineDependentDvarMut dvar) {
   }
   apply_cheats_setting(dvar);
 }
+#endif
 
 #ifndef NDEBUG
 inline bool enable_debug_dvars() {
@@ -416,6 +440,10 @@ public:
     // Disable `lui_oom`
     utils::hook::call(0x142231BF0_g, Dvar_RegisterInt_Force<0>);
 
+#ifdef BOIII_GUEST
+    scheduler::once(keep_cheats_off, scheduler::pipeline::dvars_loaded);
+    scheduler::loop(keep_cheats_off, scheduler::pipeline::main);
+#else
     scheduler::schedule(
         []() {
           if (*sv_cheats && *dvar_cheats) {
@@ -427,6 +455,7 @@ public:
           return scheduler::COND_CONTINUE;
         },
         scheduler::pipeline::main);
+#endif
   }
 
   static void patch_server() {

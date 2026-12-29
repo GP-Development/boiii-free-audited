@@ -430,6 +430,7 @@ void display_error_dialog() {
       exception_data.code, game::derelocate(exception_data.address),
       thread_role(), minidumps_out);
 
+  console::flush();
   utils::thread::suspend_other_threads();
   show_mouse_cursor();
 
@@ -904,6 +905,7 @@ void WINAPI set_unhandled_exception_filter_stub(LPTOP_LEVEL_EXCEPTION_FILTER) {
 }
 
 void show_fatal_error(const std::string &message) {
+  console::flush();
   if (!game::quiet_crash() && !game::is_headless()) {
     utils::thread::suspend_other_threads();
     show_mouse_cursor();

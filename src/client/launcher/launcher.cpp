@@ -3,6 +3,7 @@
 #include "launcher.hpp"
 #include "launcher_window.hpp"
 
+#include <edition.hpp>
 #include <utils/flags.hpp>
 #include <utils/nt.hpp>
 #include <utils/properties.hpp>
@@ -65,17 +66,21 @@ bool start_process(const option_set &options) {
                                .wstring();
   std::wstring command_line =
       build_command_line(exe, get_process_arguments(), options);
-  std::wstring title = to_wide("BOIII Free Audited V" SHORTVERSION);
+  std::wstring title = to_wide(std::string{edition::NAME} + " V" SHORTVERSION);
+#ifdef BOIII_GUEST
+  constexpr DWORD CREATION_FLAGS = 0;
+#else
+  const DWORD CREATION_FLAGS =
+      has_option(options, option::noconsole) ? 0 : CREATE_NEW_CONSOLE;
+#endif
 
   STARTUPINFOW startup_info{};
   startup_info.cb = sizeof(startup_info);
   startup_info.lpTitle = title.data();
   PROCESS_INFORMATION process_info{};
-  if (!CreateProcessW(
-          exe.c_str(), command_line.data(), nullptr, nullptr, FALSE,
-          has_option(options, option::noconsole) ? 0 : CREATE_NEW_CONSOLE,
-          nullptr, game::get_game_path().c_str(), &startup_info,
-          &process_info)) {
+  if (!CreateProcessW(exe.c_str(), command_line.data(), nullptr, nullptr, FALSE,
+                      CREATION_FLAGS, nullptr, game::get_game_path().c_str(),
+                      &startup_info, &process_info)) {
     return false;
   }
   CloseHandle(process_info.hThread);
@@ -96,7 +101,7 @@ launch_result launch(const HWND window, view_state &state,
   }
   const option_set options = state.options;
   utils::properties::store("playerName", *name);
-  utils::properties::store("launchOptions", format_options(options));
+  utils::properties::store(SAVED_OPTIONS_NAME, format_options(options));
 
   const bool keep_open = has_option(options, option::keep_launcher);
   if (!keep_open && options == active_options) {
@@ -136,7 +141,7 @@ bool run() {
 
   const option_set active_options = get_active_options();
   state.options =
-      parse_options(utils::properties::load("launchOptions").value_or("")) |
+      parse_options(utils::properties::load(SAVED_OPTIONS_NAME).value_or("")) |
       active_options;
   state.look = parse_appearance(utils::properties::load("launcherTheme"),
                                 utils::properties::load("launcherEffects"));

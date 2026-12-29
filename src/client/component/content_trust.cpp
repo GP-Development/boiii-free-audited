@@ -8,6 +8,7 @@
 #include <component/scheduler.hpp>
 #include <loader/component_loader.hpp>
 
+#include <edition.hpp>
 #include <utils/io.hpp>
 #include <utils/string.hpp>
 #include <utils/trust_file.hpp>
@@ -182,9 +183,16 @@ void block(const content &target, const std::string &reason) {
   game::com::Com_Printf(
       game::consoleChannel_e::CHANNEL_DONT_FILTER,
       game::consoleLabel_e::DEFAULT,
-      "[Lua] '%s' is not trusted: %s. File access, programs and DLLs "
-      "stay blocked for all mods and maps until the game restarts.\n",
-      target.id.c_str(), reason.c_str());
+      edition::IS_GUEST
+          ? "[Lua] '%s' is not trusted: %s. All mods and maps run without file "
+            "access, programs and DLLs until the game restarts.\n"
+          : "[Lua] '%s' is not trusted: %s. File access, programs and DLLs "
+            "stay blocked for all mods and maps until the game restarts.\n",
+      target.id.c_str(),
+      edition::IS_GUEST
+          ? utils::string::replace(reason, " is not allowed", " can't be used")
+                .c_str()
+          : reason.c_str());
 }
 
 // Blocks everything if the content is not trusted. `recheck` looks at the disk
