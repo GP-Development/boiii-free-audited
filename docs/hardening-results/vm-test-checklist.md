@@ -101,6 +101,23 @@ means a crash at startup.
 - [ ] With **Developer console** on, `~` opens the console and the console
       window takes commands. With **Allow cheats** on, `god` works. Turning it
       off during a match puts speed, gravity and ammo back to normal.
+- [ ] In a match you host with a second player, both use `god` and `noclip`.
+      Turn **Allow Cheats** off. Both can be hurt again and no longer fly.
+- [ ] Type `god` in the console, then open the tweaks menu. **God Mode** shows
+      enabled, and disabling it works. Do the same with `noclip`.
+- [ ] For each of **Skip intro videos**, **Skip all cinematics**, **Skip forest
+      video**, **Ultrawide menus** and **Full console log**: first turn it off
+      in the game's settings. Launch with it on, play for a minute, and launch
+      with it off. It is off again, also in `boiii-client.exe`. Then turn it on
+      in the game's settings and restart. It stays on.
+- [ ] Choose fullscreen and vsync. Launch with **Safe mode**: the game starts in
+      a window. Launch without it: fullscreen and vsync are back. Repeat with
+      `boiii_players/user/config.cfg` renamed, as on a first start.
+- [ ] Every **FPS Color** and **Ping Color** works and is still chosen after a
+      restart. **FOV Scale** 0.8 and **Game Speed** 1.5x are still chosen after
+      opening their menus again.
+- [ ] Turn on **Log Script Errors** in `boiii.exe`. `boiii-client.exe` doesn't
+      log them.
 
 ## 3. Does it stay on the local network
 

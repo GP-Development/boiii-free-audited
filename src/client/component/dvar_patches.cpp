@@ -2,7 +2,9 @@
 
 #include <loader/component_loader.hpp>
 
+#include "cheat_state.hpp"
 #include "command.hpp"
+#include "getinfo.hpp"
 #include "scheduler.hpp"
 
 #include <game/utils.hpp>
@@ -105,10 +107,26 @@ void keep_cheats_off() {
   dvar_bool_modification_force<false>(*dvar_cheats);
 }
 #else
+// These are kept per player, so they would stay on after cheats are turned off,
+// with no command left to end them. Covers everyone in the match.
+void end_player_cheats() {
+  if (game::cheats() || !getinfo::is_host()) {
+    return;
+  }
+  for (int32_t i = 0; i < +lobby::MAX_PLAYERS; ++i) {
+    level::gentity_t *player = level::client_ent(static_cast<ClientNum_t>(i));
+    if (player && player->client) {
+      player->flags &= ~cheat_state::GOD_BITS;
+      cheat_state::get_client_flags(player->client) &= ~cheat_state::FLY_BITS;
+    }
+  }
+}
+
 void handle_allow_cheats_change(EngineDependentDvarMut dvar) {
   // First, while the engine still accepts changes to cheat dvars
   if (!game::cheats()) {
     reset_gameplay_dvars();
+    scheduler::once(end_player_cheats, scheduler::pipeline::server);
   }
   apply_cheats_setting(dvar);
 }

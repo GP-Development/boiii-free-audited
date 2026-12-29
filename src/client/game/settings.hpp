@@ -77,7 +77,14 @@ inline bool skip_forest_cinematic() {
   return skip_forest_cinematic_flag.enabled();
 }
 inline bool full_logs() { return full_logs_flag.enabled(); }
+#ifdef BOIII_GUEST
+// Only the launch option, not what boiii.exe saved: there is no menu for it
+inline bool log_script_errors() {
+  return utils::flags::has_flag(log_script_errors_flag.flag);
+}
+#else
 inline bool log_script_errors() { return log_script_errors_flag.enabled(); }
+#endif
 inline bool script_debug() { return script_debug_flag.enabled(); }
 inline bool ultrawide() { return ultrawide_flag.enabled(); }
 #ifdef BOIII_GUEST

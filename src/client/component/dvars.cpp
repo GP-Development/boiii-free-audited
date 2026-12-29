@@ -4,6 +4,7 @@
 
 #include "dvars.hpp"
 #include "scheduler.hpp"
+#include "session_overrides.hpp"
 
 #include <atomic>
 #include <utils/hook.hpp>
@@ -15,6 +16,7 @@ namespace {
 std::atomic_bool dvar_write_scheduled{false};
 bool initial_config_read = false;
 utils::hook::detour dvar_set_variant_hook;
+session_overrides overrides;
 
 void dvar_for_each_name_stub(void (*callback)(const char *debugName)) {
   game::EngineDependentDvarPool pool = game::dvar_pool();
@@ -104,7 +106,8 @@ void write_archive_dvars() {
     if (dvar.nonnull() && is_archive_dvar(dvar)) {
 
       const char *name = dvar.debugName();
-      const std::string value = dvar.to_string();
+      const std::string value =
+          overrides.get_saved(dvar.name()).value_or(dvar.to_string());
 
       config_buffer.append(
           utils::string::va("set %s \"%s\"\n", name, value.c_str()));
@@ -140,12 +143,48 @@ void dvar_set_variant_stub(game::EngineDependentDvar dvar,
 
   dvar_set_variant_hook.invoke(dvar, value, source);
 
+  if (overrides.contains(dvar.name())) {
+    overrides.handle_change(dvar.name(),
+                            dvar.type() == game::dvarType_t::BOOL
+                                ? static_cast<int32_t>(value->enabled())
+                                : value->integer());
+  }
+
   if (initial_config_read && is_archive_dvar(dvar)) {
     schedule_dvar_write();
   }
 }
 
+// Launch options are first applied before the config is read, for code that
+// needs them early. Take that back, so the config's values, or the defaults it
+// doesn't mention, are what gets remembered when they are applied again.
+void undo_early_overrides() {
+  const std::vector<std::pair<uint32_t, std::string>> saved =
+      overrides.take_all();
+  game::EngineDependentDvarPool pool = game::dvar_pool();
+  for (int i = 0; i < *game::g_dvarCount; ++i) {
+    game::EngineDependentDvarMut dvar = pool[i];
+    for (const auto &[name, value] : saved) {
+      if (dvar.nonnull() && dvar.name() == name && dvar.debugName()) {
+        game::Dvar_SetFromStringByName(dvar.debugName(), value.c_str(), false);
+      }
+    }
+  }
+}
+
+template <typename T>
+void set_override(game::EngineDependentDvarMut dvar, const T value) {
+  if (!dvar) {
+    return;
+  }
+  overrides.remember(dvar.name(), dvar.to_string(),
+                     static_cast<int32_t>(value));
+  dvar.set(value);
+}
+
 void read_archive_dvars() {
+  undo_early_overrides();
+
   if (utils::io::file_exists(CONFIG_FILE_PATH)) {
     std::string filedata;
     utils::io::read_file(CONFIG_FILE_PATH, &filedata);
@@ -153,14 +192,23 @@ void read_archive_dvars() {
     game::cbuf::Cbuf_ExecuteBuffer(game::LOCAL_CLIENT_0,
                                    game::ControllerIndex_t::CONTROLLER_INDEX_0,
                                    filedata.c_str());
-    initial_config_read = true;
-    scheduler::execute(scheduler::pipeline::dvars_loaded);
-    schedule_dvar_write();
-  } else {
-    initial_config_read = true;
   }
+
+  // Also without a config: the first start needs its launch options too
+  initial_config_read = true;
+  scheduler::execute(scheduler::pipeline::dvars_loaded);
+  schedule_dvar_write();
 }
 } // namespace
+
+void override_for_session(game::EngineDependentDvarMut dvar, const bool value) {
+  set_override(dvar, value);
+}
+
+void override_for_session(game::EngineDependentDvarMut dvar,
+                          const int32_t value) {
+  set_override(dvar, value);
+}
 
 class component final : public generic_component {
   DEFINE_COMPONENT_NAME("dvars");

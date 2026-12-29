@@ -124,7 +124,7 @@ int32_t parse_flags(int argc, char *argv[],
       .default_value(false)
       .implicit_value(true);
   program.add_argument("-safe", "--safe")
-      .help("Launch in safe mode (disable mods)")
+      .help("Start in a window with vsync off")
       .default_value(false)
       .implicit_value(true);
   program.add_argument("-console", "--console")
@@ -167,6 +167,15 @@ int32_t parse_flags(int argc, char *argv[],
   program.add_argument("-scr-debug", "--scr-debug")
       .help("Add runtime diagnostics for common and programmatically "
             "detectable erroneous or poorly optimised GSC logic.")
+      .default_value(false)
+      .implicit_value(true);
+  program.add_argument("-script-debug", "--script-debug")
+      .help("Add extra checks for faulty or slow GSC code, also on a dedicated "
+            "server.")
+      .default_value(false)
+      .implicit_value(true);
+  program.add_argument("-xpbar", "--xpbar")
+      .help("Show an XP progress bar in Multiplayer and Zombies")
       .default_value(false)
       .implicit_value(true);
   program.add_argument("-quiet-crash", "--quiet-crash")

@@ -65,22 +65,6 @@ DataSources.BoiiiQuickSettingsCinematics = DataSourceHelpers.ListSetup(
 DataSources.BoiiiQuickSettingsVideo = DataSourceHelpers.ListSetup("BoiiiQuickSettingsVideo", function(controller)
   local optionsTable = {}
 
-  -- A value set outside this menu isn't one of the fixed steps. List it too,
-  -- or the menu falls back to the first option and overwrites the dvar.
-  local function addCurrentValue(values, current)
-    if type(current) ~= "number" then
-      return false
-    end
-    for _, value in ipairs(values) do
-      if value == current then
-        return false
-      end
-    end
-    table.insert(values, current)
-    table.sort(values)
-    return true
-  end
-
   -- FOV (65-120 in steps of 5)
   local fovOptions = {}
   local currentFov = 80
@@ -91,7 +75,7 @@ DataSources.BoiiiQuickSettingsVideo = DataSourceHelpers.ListSetup("BoiiiQuickSet
   for fov = 65, 120, 5 do
     table.insert(fovValues, fov)
   end
-  local fovCustom = addCurrentValue(fovValues, currentFov)
+  local fovCustom = BoiiiSettingValues.AddCurrent(fovValues, currentFov)
   for _, fov in ipairs(fovValues) do
     local label = tostring(fov)
     if fov == 80 then
@@ -120,32 +104,15 @@ DataSources.BoiiiQuickSettingsVideo = DataSourceHelpers.ListSetup("BoiiiQuickSet
   )
 
   -- FOV Scale (zoom FOV multiplier)
-  -- NOTE: CreateDvarSettings uses DvarInt internally to match selection.
-  -- DvarInt("cg_fovScale") returns 1 for 1.0, so only 1.0 auto-selects.
-  -- We default to 1.0 and use float values directly.
-  local fovScaleOptions = {}
-  local fovScaleValues = { 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.5, 2.0 }
-  for _, scale in ipairs(fovScaleValues) do
-    table.insert(fovScaleOptions, {
-      option = scale == 1.0 and "1.0 (Default)" or tostring(scale),
-      value = scale,
-      default = scale == 1.0,
-    })
-  end
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    BoiiiSettingValues.CreateDecimalSetting(
       controller,
       "FOV Scale",
       "Multiplier applied to ADS and zoom FOV. 1.0 = default.",
       "QuickSettings_fovscale",
       "cg_fovScale",
-      fovScaleOptions,
-      nil,
-      function(controller, optionModel, optionsList, dvarName, extraParam)
-        UpdateInfoModels(optionModel)
-        Engine.SetDvar(dvarName, optionModel.value)
-      end
+      BoiiiSettingValues.FOV_SCALES
     )
   )
 
@@ -156,7 +123,7 @@ DataSources.BoiiiQuickSettingsVideo = DataSourceHelpers.ListSetup("BoiiiQuickSet
     currentFps = Engine.DvarInt(nil, "com_maxfps")
   end)
   local fpsValues = { 0, 30, 60, 90, 120, 144, 165, 240, 300, 500 }
-  local fpsCustom = addCurrentValue(fpsValues, currentFps)
+  local fpsCustom = BoiiiSettingValues.AddCurrent(fpsValues, currentFps)
   for _, fps in ipairs(fpsValues) do
     local label = tostring(fps)
     if fps == 0 then
@@ -225,7 +192,11 @@ end)
 DataSources.BoiiiQuickSettingsGame = DataSourceHelpers.ListSetup("BoiiiQuickSettingsGame", function(controller)
   local optionsTable = {}
 
-  -- Bot difficulty
+  -- Bot difficulty. Until it's set, bots play as Regular, but the menu would
+  -- read the missing dvar as 0 and show Recruit.
+  if (Engine.DvarString(nil, "bot_difficulty") or "") == "" then
+    Engine.SetDvar("bot_difficulty", 1)
+  end
   table.insert(
     optionsTable,
     CoD.OptionsUtility.CreateDvarSettings(
@@ -329,44 +300,20 @@ DataSources.BoiiiQuickSettingsGame = DataSourceHelpers.ListSetup("BoiiiQuickSett
   if not isGuest then
     table.insert(
       optionsTable,
-      CoD.OptionsUtility.CreateDvarSettings(
+      BoiiiSettingValues.CreateDecimalSetting(
         controller,
         "Game Speed",
         "Adjust game speed. 1 = normal.",
         "QuickSettings_timescale",
         "timescale",
         {
-          {
-            option = "0.25x (Quarter)",
-            value = 0.25,
-          },
-          {
-            option = "0.5x (Half)",
-            value = 0.5,
-          },
-          {
-            option = "1x (Normal)",
-            value = 1,
-            default = true,
-          },
-          {
-            option = "1.5x (Fast)",
-            value = 1.5,
-          },
-          {
-            option = "2x (Double)",
-            value = 2,
-          },
-          {
-            option = "4x (Quad)",
-            value = 4,
-          },
-        },
-        nil,
-        function(controller, optionModel, optionsList, dvarName, extraParam)
-          UpdateInfoModels(optionModel)
-          Engine.SetDvar(dvarName, optionModel.value)
-        end
+          { option = "0.25x (Quarter)", value = 0.25 },
+          { option = "0.5x (Half)", value = 0.5 },
+          { option = "1x (Normal)", value = 1 },
+          { option = "1.5x (Fast)", value = 1.5 },
+          { option = "2x (Double)", value = 2 },
+          { option = "4x (Quad)", value = 4 },
+        }
       )
     )
   end

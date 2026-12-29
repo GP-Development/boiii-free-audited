@@ -1537,6 +1537,13 @@ std::vector<std::string> get_script_callstack(scriptInstance_t inst,
 
 utils::hook::detour Scr_Error_hook;
 
+// The script system's own debug switches, from before logging turned them on
+struct debug_switches {
+  bool developer;
+  bool debug_code;
+};
+std::array<std::optional<debug_switches>, SCRIPTINSTANCE_MAX> saved_switches;
+
 void Scr_Error_LogAll(scriptInstance_t inst, const char *error, bool terminal) {
   if (game::log_script_errors()) {
     void *caller_addr = _ReturnAddress();
@@ -1544,6 +1551,11 @@ void Scr_Error_LogAll(scriptInstance_t inst, const char *error, bool terminal) {
       sv_detailedScriptErrors->set(true);
     }
     if (terminal) {
+      if (!saved_switches[inst]) {
+        saved_switches[inst] =
+            debug_switches{vm::gScrVarPub->instance[inst].developer,
+                           vm::gScrVmPub->instance[inst].debugCode};
+      }
       vm::gScrVarPub->instance[inst].developer = true;
       vm::gScrVmPub->instance[inst].debugCode = true;
     }
@@ -1576,6 +1588,10 @@ void Scr_Error_LogAll(scriptInstance_t inst, const char *error, bool terminal) {
         prev_code_positions_string.c_str());
 
     print_script_log(error_log);
+  } else if (saved_switches[inst]) {
+    vm::gScrVarPub->instance[inst].developer = saved_switches[inst]->developer;
+    vm::gScrVmPub->instance[inst].debugCode = saved_switches[inst]->debug_code;
+    saved_switches[inst].reset();
   }
   Scr_Error_hook.invoke(inst, error, terminal);
 }

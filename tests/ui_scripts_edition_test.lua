@@ -65,6 +65,12 @@ local function load_menu(path, map, engine)
       return {}
     end,
   }
+  env.BoiiiSettingValues = {
+    AddCurrent = function() end,
+    CreateDecimalSetting = function(_, name, _, _, dvar)
+      return { name = name, dvar = dvar }
+    end,
+  }
   env.BoiiiFpsSettings = no_items
   env.BoiiiLodSettings = no_items
 

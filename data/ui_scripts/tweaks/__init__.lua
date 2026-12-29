@@ -63,19 +63,39 @@ if isPrivateGame then
     showTweakToastIfChanged(dvarName, val)
   end
 
+  -- The commands only switch between on and off, and the console, a script or
+  -- dying can change the state too. So ask the game each time the list is made,
+  -- instead of only remembering what was chosen here. While the game is paused
+  -- it hasn't run the command yet: until it has, what was chosen here counts.
+  local cheats = {
+    boiii_tweakGod = { command = "god", isActive = game and game.isgodactive },
+    boiii_tweakNoclip = { command = "noclip", isActive = game and game.isnoclipactive },
+  }
+
+  local function updateCheatState(controller, dvarName)
+    local cheat = cheats[dvarName]
+    if not cheat.isActive then
+      return
+    end
+    local active = cheat.isActive(Engine.GetClientNum(controller)) and 1 or 0
+    if cheat.chosen == nil or cheat.chosen == active then
+      cheat.chosen = nil
+      Engine.SetDvar(dvarName, active)
+    end
+  end
+
   local tweaksMenu = nil
   if not isGuest then
     Engine.SetDvar("boiii_tweakGod", 0)
     Engine.SetDvar("boiii_tweakNoclip", 0)
   end
 
-  local function toggleCheat(command)
-    return function(controller, optionModel, optionsList, dvarName, extraParam)
-      UpdateInfoModels(optionModel)
-      if Engine.DvarInt(nil, dvarName) ~= optionModel.value then
-        Engine.SetDvar(dvarName, optionModel.value)
-        Engine.Exec(optionsList, command)
-      end
+  local function toggleCheat(controller, optionModel, optionsList, dvarName, extraParam)
+    UpdateInfoModels(optionModel)
+    if Engine.DvarInt(nil, dvarName) ~= optionModel.value then
+      Engine.SetDvar(dvarName, optionModel.value)
+      cheats[dvarName].chosen = optionModel.value
+      Engine.Exec(optionsList, cheats[dvarName].command)
     end
   end
 
@@ -100,6 +120,13 @@ if isPrivateGame then
         UpdateInfoModels(optionModel)
         if Engine.DvarInt(nil, dvarName) ~= optionModel.value then
           Engine.SetDvar(dvarName, optionModel.value)
+          if optionModel.value == 0 then
+            -- The game ends these for everyone when cheats are turned off
+            for cheatDvar, cheat in pairs(cheats) do
+              Engine.SetDvar(cheatDvar, 0)
+              cheat.chosen = 0
+            end
+          end
           if tweaksMenu then
             tweaksMenu.Options:updateDataSource()
           end
@@ -113,6 +140,9 @@ if isPrivateGame then
       local t = { allowCheatsSetting(controller) }
 
       if Engine.DvarBool(nil, "boiii_allowCheats") then
+        for dvarName, _ in pairs(cheats) do
+          updateCheatState(controller, dvarName)
+        end
         table.insert(
           t,
           CoD.OptionsUtility.CreateDvarSettings(
@@ -123,7 +153,7 @@ if isPrivateGame then
             "boiii_tweakGod",
             onOffOptions("boiii_tweakGod"),
             nil,
-            toggleCheat("god")
+            toggleCheat
           )
         )
         table.insert(
@@ -136,7 +166,7 @@ if isPrivateGame then
             "boiii_tweakNoclip",
             onOffOptions("boiii_tweakNoclip"),
             nil,
-            toggleCheat("noclip")
+            toggleCheat
           )
         )
 
@@ -169,11 +199,13 @@ if isPrivateGame then
       local t = {}
 
       local speedOptions = {}
+      local speedValues = { 100, 150, 190, 250, 300, 400, 500, 800 }
       local currentSpeed = 190
       pcall(function()
         currentSpeed = Engine.DvarInt(nil, "g_speed")
       end)
-      for _, val in ipairs({ 100, 150, 190, 250, 300, 400, 500, 800 }) do
+      BoiiiSettingValues.AddCurrent(speedValues, currentSpeed)
+      for _, val in ipairs(speedValues) do
         table.insert(speedOptions, {
           option = val == 190 and "190 (Default)" or tostring(val),
           value = val,
@@ -195,11 +227,13 @@ if isPrivateGame then
       )
 
       local gravityOptions = {}
+      local gravityValues = { 50, 100, 200, 400, 800, 1200, 1600, 2000 }
       local currentGravity = 800
       pcall(function()
         currentGravity = Engine.DvarInt(nil, "bg_gravity")
       end)
-      for _, val in ipairs({ 50, 100, 200, 400, 800, 1200, 1600, 2000 }) do
+      BoiiiSettingValues.AddCurrent(gravityValues, currentGravity)
+      for _, val in ipairs(gravityValues) do
         table.insert(gravityOptions, {
           option = val == 800 and "800 (Default)" or val <= 100 and val .. " (Moon)" or tostring(val),
           value = val,
@@ -222,7 +256,7 @@ if isPrivateGame then
 
       table.insert(
         t,
-        CoD.OptionsUtility.CreateDvarSettings(
+        BoiiiSettingValues.CreateDecimalSetting(
           controller,
           "Game Speed",
           "Speed up or slow down the game.",
@@ -231,13 +265,12 @@ if isPrivateGame then
           {
             { option = "0.25x (Slow Mo)", value = 0.25 },
             { option = "0.5x (Half Speed)", value = 0.5 },
-            { option = "1x (Normal)", value = 1, default = true },
+            { option = "1x (Normal)", value = 1 },
             { option = "1.5x (Fast)", value = 1.5 },
             { option = "2x (Double)", value = 2 },
             { option = "4x (Chaos)", value = 4 },
           },
-          nil,
-          updateDvar
+          showTweakToastIfChanged
         )
       )
 
@@ -288,7 +321,12 @@ if isPrivateGame then
     pcall(function()
       currentFov = Engine.DvarInt(nil, "cg_fov_default")
     end)
+    local fovValues = {}
     for fov = 65, 120, 5 do
+      table.insert(fovValues, fov)
+    end
+    BoiiiSettingValues.AddCurrent(fovValues, currentFov)
+    for _, fov in ipairs(fovValues) do
       table.insert(fovOptions, {
         option = fov == 80 and "80 (Default)" or tostring(fov),
         value = fov,
@@ -310,29 +348,16 @@ if isPrivateGame then
     )
 
     -- FOV Scale
-    local fovScaleOptions = {}
-    for _, s in ipairs({ 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.5, 2.0 }) do
-      table.insert(fovScaleOptions, {
-        option = s == 1.0 and "1.0 (Default)" or tostring(s),
-        value = s,
-        default = s == 1.0,
-      })
-    end
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      BoiiiSettingValues.CreateDecimalSetting(
         controller,
         "FOV Scale",
         "Multiplier for ADS/zoom FOV. 1.0 = default.",
         "GameTweaks_fovscale",
         "cg_fovScale",
-        fovScaleOptions,
-        nil,
-        function(controller, optionModel, optionsList, dvarName, extraParam)
-          UpdateInfoModels(optionModel)
-          Engine.SetDvar(dvarName, optionModel.value)
-          showTweakToastIfChanged(dvarName, optionModel.value)
-        end
+        BoiiiSettingValues.FOV_SCALES,
+        showTweakToastIfChanged
       )
     )
 
@@ -380,6 +405,9 @@ if isPrivateGame then
     self:playSound("menu_open", controller)
     self.buttonModel = Engine.CreateModel(Engine.GetModelForController(controller), "BoiiiGameTweaksMenu.buttonPrompts")
     self.anyChildUsesUpdateState = true
+    for _, cheat in pairs(cheats) do
+      cheat.chosen = nil
+    end
 
     local background = LUI.UIImage.new()
     background:setLeftRight(true, true, 0, 0)

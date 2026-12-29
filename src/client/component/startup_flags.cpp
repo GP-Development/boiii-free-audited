@@ -1,5 +1,6 @@
 #include <std_include.hpp>
 
+#include "dvars.hpp"
 #include "scheduler.hpp"
 
 #include <game/utils.hpp>
@@ -11,14 +12,14 @@ namespace startup_flags {
 namespace {
 void apply_startup_flags() {
   if (utils::flags::has_flag("borderless")) {
-    game::r_fullscreen->set(2);
+    dvars::override_for_session(*game::r_fullscreen, 2);
   } else if (utils::flags::has_flag("windowed")) {
-    game::r_fullscreen->set(false);
+    dvars::override_for_session(*game::r_fullscreen, false);
   }
 
   if (utils::flags::has_flag("safe")) {
-    game::r_fullscreen->set(false);
-    game::r_vsync->set(false);
+    dvars::override_for_session(*game::r_fullscreen, false);
+    dvars::override_for_session(*game::r_vsync, false);
   }
 }
 } // namespace
