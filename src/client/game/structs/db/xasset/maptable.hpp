@@ -29,12 +29,11 @@ PACKED(struct MapTableEntry {
   XString presenceString;
   gfx::GfxImage *previewImage;
   XString loadingImage;
-  XString loadingImage_axis;
   gfx::GfxImage *compassMap;
   gfx::GfxImage *compassMapCorrupt;
   bool isSafeHouse;
   bool isSubLevel;
-  uint8_t _padding82[6];
+  uint8_t _padding7A[6];
   XString safeHouse;
   XString introMovie;
   XString outroMovie;
@@ -43,18 +42,19 @@ PACKED(struct MapTableEntry {
   ScriptBundleListPtr accoladelist;
   XString mapObjective;
   vec3_t engagementRanges;
-  uint8_t _paddingCC[4];
+  uint8_t _paddingC4[4];
   XString resistanceText;
   gfx::GfxImage *operationsBackground;
   bool isFreeRunMap;
-  uint8_t _paddingE1[3];
+  uint8_t _paddingD9[3];
   uint32_t freerunTrackIndex;
   uint32_t mapVersion;
   uint32_t kvpCount;
   ScriptBundleKVP *kvpItems;
   int32_t uniqueID;
-  uint8_t _paddingFD[4];
+  uint8_t _paddingF4[4];
 });
+ASSERT_SIZE(MapTableEntry, 0xF8);
 
 PACKED(struct MapTable {
   XString name;

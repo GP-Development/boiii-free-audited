@@ -47,6 +47,12 @@ means a crash at startup.
 - [ ] An item without a file in `%LOCALAPPDATA%\boiii\cache\mod_previews` shows
       `[ NO SIGNAL ]`. After the game has reached its main menu once, its
       picture is there.
+- [ ] After the game has reached its main menu without a mod loaded, the console
+      says how many map pictures it saved, and `cache\official_previews` holds a
+      PNG with the right picture and colors for each installed official map. The
+      launcher then shows them. The next start saves nothing.
+- [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
+      not change the picture of Shadows of Evil.
 - [ ] With the launcher closed, replace cached previews with a text file, a
       cut-off PNG, a PNG of 4000x4000 pixels, a file over 4 MiB, and a link to a
       good PNG made with `mklink`. Each shows `[ NO SIGNAL ]` and the launcher

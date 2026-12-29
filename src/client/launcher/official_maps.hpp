@@ -7,6 +7,12 @@
 #include <string_view>
 
 namespace launcher {
+// Inside the cache folder. The game saves the pictures of these maps there,
+// each under its file name. Apart from those of added maps and mods, because an
+// added map can have the same name as an official one.
+inline constexpr std::string_view OFFICIAL_PREVIEWS_FOLDER =
+    "official_previews";
+
 struct official_map {
   // Name of the zone file, without ".ff"
   std::string_view file;
