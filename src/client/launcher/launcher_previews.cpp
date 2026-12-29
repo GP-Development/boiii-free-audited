@@ -1,6 +1,7 @@
 #include <std_include.hpp>
 
 #include "launcher_previews.hpp"
+#include "official_maps.hpp"
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "windowscodecs.lib")
@@ -137,15 +138,15 @@ std::optional<grey_image> decode_png(IWICImagingFactory *factory,
 }
 } // namespace
 
-preview_loader::preview_loader(std::filesystem::path folder)
-    : folder_(std::move(folder)), loaded_(MAX_LOADED_PREVIEWS) {
+preview_loader::preview_loader(std::filesystem::path cache)
+    : cache_(std::move(cache)), loaded_(MAX_LOADED_PREVIEWS) {
   // Without it there are no previews, which is no reason to stop
   CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                    IID_PPV_ARGS(&factory_));
 }
 
-preview preview_loader::find(const size_t item, const std::string &id) {
-  if (id.empty() || missing_.contains(item)) {
+preview preview_loader::find(const size_t item, const installed_item &info) {
+  if (info.preview_id.empty() || missing_.contains(item)) {
     return {};
   }
   if (const loaded_preview *found = loaded_.find(item)) {
@@ -153,7 +154,8 @@ preview preview_loader::find(const size_t item, const std::string &id) {
             reinterpret_cast<ImTextureID>(found->texture.Get()), found->size};
   }
   if (!wanted_) {
-    wanted_.emplace(item, id);
+    wanted_.emplace(item, info.preview_id,
+                    info.source == item_source::official);
   }
   return {preview_state::loading, ImTextureID_Invalid, {}};
 }
@@ -162,11 +164,11 @@ bool preview_loader::load_next(ID3D11Device *device, const image_size area) {
   if (!wanted_) {
     return false;
   }
-  const auto [item, id] = *std::exchange(wanted_, std::nullopt);
-  if (std::optional<loaded_preview> result = load(device, id, area)) {
-    loaded_.insert(item, std::move(*result));
+  const wanted_preview wanted = *std::exchange(wanted_, std::nullopt);
+  if (std::optional<loaded_preview> result = load(device, wanted, area)) {
+    loaded_.insert(wanted.item, std::move(*result));
   } else {
-    missing_.insert(item);
+    missing_.insert(wanted.item);
   }
   return true;
 }
@@ -178,16 +180,18 @@ void preview_loader::clear() {
 }
 
 std::optional<preview_loader::loaded_preview>
-preview_loader::load(ID3D11Device *device, const std::string &id,
+preview_loader::load(ID3D11Device *device, const wanted_preview &wanted,
                      const image_size area) {
+  const std::filesystem::path folder =
+      cache_ / (wanted.is_official ? OFFICIAL_PREVIEWS_FOLDER : "mod_previews");
   // find_preview_id has checked the ID already. Checked again right where it
   // becomes a path, so that no later change can skip it.
-  if (!factory_ || !utils::content_id::is_valid(id) ||
-      !is_plain_folder(folder_.parent_path()) || !is_plain_folder(folder_)) {
+  if (!factory_ || !utils::content_id::is_valid(wanted.id) ||
+      !is_plain_folder(cache_) || !is_plain_folder(folder)) {
     return std::nullopt;
   }
   std::optional<std::vector<BYTE>> data =
-      read_plain_file(folder_ / (id + ".png"));
+      read_plain_file(folder / (wanted.id + ".png"));
   if (!data) {
     return std::nullopt;
   }

@@ -221,7 +221,11 @@ void test_installed_items() {
          "Verr\xC3\xBC"
          "ckt map official;");
   assert(items.back().folder == "zm_asylum");
-  assert(items.back().preview_id.empty());
+  assert(items.back().preview_id == "zm_asylum");
+  // Every official name must be usable as a preview file name
+  for (const official_map &map : OFFICIAL_MAPS) {
+    assert(utils::content_id::is_valid(map.file));
+  }
 
   assert(list_installed_items(root / "none", {}, {}, {}).empty());
   std::filesystem::remove_all(root);

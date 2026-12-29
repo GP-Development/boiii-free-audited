@@ -131,7 +131,9 @@ It has no web page, opens no links and downloads nothing. You can:
 The pictures are copies that the game saved in
 `%LOCALAPPDATA%\boiii\cache\mod_previews`. The launcher never opens a picture
 that came with a map or mod, so a new one shows `[ NO SIGNAL ]` until the game
-has started once with it installed. The game's own maps always show it.
+has started once with it installed. For its own maps, the game saves its preview
+pictures in `cache\official_previews` the first time it reaches the main menu
+without a mod loaded.
 
 Press **Launch** or Enter to start the game, and **Exit** or Esc to close the
 window. Tab and the arrow keys move between the controls, and Space presses the

@@ -630,6 +630,7 @@ list_official_maps(const std::filesystem::path &zone) {
       installed_item item{};
       item.name = map.title.empty() ? file : std::string{map.title};
       item.folder = file;
+      item.preview_id = file;
       item.is_map = true;
       item.source = item_source::official;
       items.push_back(std::move(item));
