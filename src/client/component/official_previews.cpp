@@ -280,6 +280,22 @@ void find_pictures(std::unordered_set<std::string> &missing,
   }
 }
 
+// Whether both belong to the same device. Compared through IUnknown, the only
+// interface for which COM promises one address per object.
+bool have_same_device(ID3D11DeviceChild *first, ID3D11DeviceChild *second) {
+  const auto get_device = [](ID3D11DeviceChild *child) {
+    ComPtr<ID3D11Device> device;
+    ComPtr<IUnknown> identity;
+    child->GetDevice(&device);
+    if (device) {
+      device.As(&identity);
+    }
+    return identity;
+  };
+  const ComPtr<IUnknown> device = get_device(first);
+  return device && device == get_device(second);
+}
+
 // Runs where the game draws, because `context` can't be shared between threads.
 // Only copies, so it leaves the game's drawing state alone.
 std::optional<compressed_image> copy_texture(ID3D11DeviceContext *context,
@@ -296,7 +312,13 @@ std::optional<compressed_image> copy_texture(ID3D11DeviceContext *context,
   ComPtr<ID3D11Device> device;
   ComPtr<ID3D11Texture2D> staging;
   context->GetDevice(&device);
-  if (FAILED(device->CreateTexture2D(&info, nullptr, &staging))) {
+  if (!device || FAILED(device->CreateTexture2D(&info, nullptr, &staging))) {
+    return std::nullopt;
+  }
+  // The frame can belong to another swap chain than the game's, and copying
+  // between two devices is undefined. This asks the new texture instead of
+  // `context`, because a tool that wraps the device may not wrap textures.
+  if (!have_same_device(staging.Get(), texture)) {
     return std::nullopt;
   }
   context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, texture, 0,
