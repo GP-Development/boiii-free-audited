@@ -146,7 +146,7 @@ preview_loader::preview_loader(std::filesystem::path cache)
 }
 
 preview preview_loader::find(const size_t item, const installed_item &info) {
-  if (info.preview_id.empty() || missing_.contains(item)) {
+  if (!info.preview || missing_.contains(item)) {
     return {};
   }
   if (const loaded_preview *found = loaded_.find(item)) {
@@ -154,8 +154,7 @@ preview preview_loader::find(const size_t item, const installed_item &info) {
             reinterpret_cast<ImTextureID>(found->texture.Get()), found->size};
   }
   if (!wanted_) {
-    wanted_.emplace(item, info.preview_id,
-                    info.source == item_source::official);
+    wanted_.emplace(item, *info.preview);
   }
   return {preview_state::loading, ImTextureID_Invalid, {}};
 }
@@ -182,16 +181,15 @@ void preview_loader::clear() {
 std::optional<preview_loader::loaded_preview>
 preview_loader::load(ID3D11Device *device, const wanted_preview &wanted,
                      const image_size area) {
-  const std::filesystem::path folder =
-      cache_ / (wanted.is_official ? OFFICIAL_PREVIEWS_FOLDER : "mod_previews");
-  // find_preview_id has checked the ID already. Checked again right where it
-  // becomes a path, so that no later change can skip it.
-  if (!factory_ || !utils::content_id::is_valid(wanted.id) ||
+  const std::filesystem::path folder = cache_ / wanted.file.folder;
+  // find_preview_file has checked the name already. Checked again right where
+  // it becomes a path, so that no later change can skip it.
+  if (!factory_ || !utils::content_id::is_valid(wanted.file.name) ||
       !is_plain_folder(cache_) || !is_plain_folder(folder)) {
     return std::nullopt;
   }
   std::optional<std::vector<BYTE>> data =
-      read_plain_file(folder / (wanted.id + ".png"));
+      read_plain_file(folder / (wanted.file.name + ".png"));
   if (!data) {
     return std::nullopt;
   }

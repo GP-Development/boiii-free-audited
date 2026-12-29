@@ -247,7 +247,7 @@ void test_installed_items() {
   std::filesystem::remove_all(root);
   const std::filesystem::path usermaps = root / "usermaps";
   const std::filesystem::path mods = root / "mods";
-  const std::filesystem::path steam = root / "steam";
+  const std::filesystem::path steam = root / "311210";
   const std::filesystem::path zone = root / "zone";
 
   write(usermaps / "zm_titled" / "zone" / "workshop.json",
@@ -291,7 +291,9 @@ void test_installed_items() {
          "Verr\xC3\xBC"
          "ckt map official;");
   assert(items.back().folder == "zm_asylum");
-  assert(items.back().preview_id == "zm_asylum");
+  assert(items.back().preview ==
+         (preview_file{OFFICIAL_PREVIEWS_FOLDER, "zm_asylum"}));
+  assert(items.front().preview == (preview_file{"previews_steam", "100"}));
   // Every official name must be usable as a preview file name
   for (const official_map &map : OFFICIAL_MAPS) {
     assert(utils::content_id::is_valid(map.file));
@@ -300,50 +302,85 @@ void test_installed_items() {
   assert(list_installed_items(root / "none", {}, {}, {}).empty());
   std::filesystem::remove_all(root);
 }
-void test_preview_ids() {
-  const std::filesystem::path root =
-      std::filesystem::temp_directory_path() / "boiii_launcher_preview_test";
-  std::filesystem::remove_all(root);
-  const auto local = [&root](const std::string &name, const std::string &json) {
-    const std::filesystem::path folder = root / name;
-    write(folder / "zone" / "workshop.json", json);
-    return find_preview_id(folder, false);
+void test_preview_files() {
+  const std::filesystem::path root = "somewhere";
+  const std::filesystem::path steam = root / "content" / "311210";
+  const auto file = [](const std::string_view folder, const std::string &name) {
+    return std::optional(preview_file{folder, name});
   };
-  const auto with_id = [](const std::string &id) {
-    return R"({"Title":"a","Description":"b","FolderName":"c","PublisherID":)" +
-           id + "}";
-  };
+  // The same name in every place, without sharing a file
+  assert(find_preview_file(steam / "456") == file("previews_steam", "456"));
+  assert(find_preview_file(root / "mods" / "456") ==
+         file("previews_mods", "456"));
+  assert(find_preview_file(root / "usermaps" / "456") ==
+         file("previews_usermaps", "456"));
+  assert(find_preview_file(root / "usermaps" / "My map-1.2") ==
+         file("previews_usermaps", "My map-1.2"));
 
-  // The game replaces the folder's name only if all four texts are there
-  assert(find_preview_id(root / "zm_none", false) == "zm_none");
-  assert(local("zm_id", with_id("\"123\"")) == "123");
-  assert(local("zm_number", with_id("123")) == "zm_number");
-  assert(local("zm_partial", R"({"PublisherID":"123"})") == "zm_partial");
-  assert(local("zm_broken", "{") == "zm_broken");
-  write(root / "zm_outside" / "workshop.json", with_id("\"123\""));
-  assert(find_preview_id(root / "zm_outside", false) == "zm_outside");
+  // Not an item, or not one of Steam's numbers
+  assert(!find_preview_file(root / "other" / "456"));
+  assert(!find_preview_file("456"));
+  assert(!find_preview_file(""));
+  assert(!find_preview_file(root / "mods" / ""));
+  assert(!find_preview_file(steam / "zm_id"));
+  assert(!find_preview_file(steam / "4 5"));
 
   // Names that could leave the cache folder or open something else
-  for (const char *id :
-       {R"("")", R"("..")", R"("../../x")", R"("a/b")", R"("a\\b")", R"("C:x")",
-        R"("NUL")", R"("com1.x")", R"("a\u0000b")", R"("a ")", R"("%s%n##")",
-        R"("\u00e9")"}) {
-    assert(local("zm_bad", with_id(id)).empty());
+  for (const char *name : {"..", ".", "NUL", "com1.x", "a ", "a.", "%s%n##",
+                           "C:x", "\xC3\xA9", " a"}) {
+    assert(!find_preview_file(root / "mods" / name));
   }
-  assert(find_preview_id(root / "%s%n##", false).empty());
+  assert(find_preview_file(root / "mods" / std::string(63, 'a')));
+  assert(!find_preview_file(root / "mods" / std::string(64, 'a')));
 
-  // Cut off like the game does it
-  const std::string longest(31, 'a');
-  assert(local("zm_long", with_id('"' + longest + "bc\"")) == longest);
-  assert(local(longest, with_id("\"123\"")) == "123");
-  assert(local(longest + "b", with_id("\"123\"")) == longest);
+  // What workshop.json says doesn't matter
+  const std::filesystem::path disk =
+      std::filesystem::temp_directory_path() / "boiii_launcher_preview_test";
+  std::filesystem::remove_all(disk);
+  const std::string claims_456 =
+      R"({"Title":"a","Description":"b","FolderName":"c","PublisherID":"456"})";
+  write(disk / "mods" / "copycat" / "zone" / "workshop.json", claims_456);
+  write(disk / "311210" / "789" / "workshop.json", claims_456);
+  const std::vector<installed_item> items = list_installed_items(
+      disk / "usermaps", disk / "mods", disk / "311210", disk / "zone");
+  assert(items.size() == 2);
+  assert(items[0].preview == file("previews_mods", "copycat"));
+  assert(items[1].preview == file("previews_steam", "789"));
+  std::filesystem::remove_all(disk);
+}
 
-  // Steam's number, whatever the author wrote
-  write(root / "456" / "workshop.json", with_id("\"123\""));
-  assert(find_preview_id(root / "456", true) == "456");
-  assert(find_preview_id(root / "zm_id", true).empty());
-  assert(find_preview_id(root / "4 5", true).empty());
-  std::filesystem::remove_all(root);
+void test_preview_ids() {
+  const preview_file mod{"previews_mods", "copycat"};
+  const preview_file map{"previews_usermaps", "zm_map"};
+  const preview_file steam{"previews_steam", "456"};
+  const preview_file other{"previews_steam", "789"};
+  const auto check = [](const std::vector<preview_item> &items,
+                        const std::string &id) {
+    const auto ids = assign_preview_ids(items);
+    const auto found = ids.find(id);
+    return found == ids.end() ? std::nullopt : std::optional(found->second);
+  };
+
+  // Works for the ID from workshop.json, which the menus use
+  assert(check({{map, "123"}}, "123") == map);
+  assert(check({{map, "zm_map"}}, "zm_map") == map);
+  assert(check({{other, "123"}}, "123") == other);
+  assert(check({{map, "123"}}, "999") == std::nullopt);
+
+  // Claiming another item's ID doesn't take it over, in any order
+  assert(check({{mod, "456"}, {other, "456"}, {steam, "456"}}, "456") == steam);
+  assert(check({{steam, "456"}, {other, "456"}, {mod, "456"}}, "456") == steam);
+  assert(check({{mod, "456"}, {steam, ""}}, "456") == steam);
+  assert(check({{mod, "zm_map"}, {map, "zm_map"}}, "zm_map") == map);
+  // Nor does a folder in the game's folder that is named like Steam's
+  assert(check({{{"previews_mods", "456"}, "456"}, {steam, "456"}}, "456") ==
+         steam);
+  // Without the real one, the first is shown, which is also what would load
+  assert(check({{mod, "123"}, {map, "123"}}, "123") == mod);
+
+  assert(assign_preview_ids({{mod, "../x"}}).size() == 1);
+  assert(assign_preview_ids({{mod, ""}}).size() == 1);
+  assert(assign_preview_ids({}).empty());
 }
 
 void test_preview_sizes() {
@@ -519,6 +556,7 @@ int main() {
   test_limit_characters();
   test_appearance();
   test_installed_items();
+  test_preview_files();
   test_preview_ids();
   test_preview_sizes();
   test_saved_previews();

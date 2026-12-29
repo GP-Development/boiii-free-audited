@@ -37,8 +37,7 @@ private:
 
   struct wanted_preview {
     size_t item;
-    std::string id;
-    bool is_official;
+    preview_file file;
   };
 
   std::filesystem::path cache_;

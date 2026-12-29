@@ -8,10 +8,92 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include <utils/content_id.hpp>
 
 namespace launcher {
+inline std::string to_utf8(const std::filesystem::path &path) {
+  const std::u8string text = path.u8string();
+  return {text.begin(), text.end()};
+}
+
+// Steam's name for the folder with this game's items
+constexpr std::string_view STEAM_ITEMS_FOLDER = "311210";
+
+constexpr std::string_view STEAM_PREVIEWS_FOLDER = "previews_steam";
+
+// Where the saved preview of a map or mod is
+struct preview_file {
+  // Inside the cache folder. Always one of the constants in the code.
+  std::string_view folder;
+  // Without ".png"
+  std::string name;
+
+  bool operator==(const preview_file &) const = default;
+};
+
+// Decided only by where the item is installed. An author can write any ID in
+// workshop.json, another item's too, so that never chooses the file. Steam
+// names its folders after the item's number, and each place has a cache folder
+// of its own, so no two items share a file. Nothing if the name isn't safe in a
+// path.
+inline std::optional<preview_file>
+find_preview_file(const std::filesystem::path &item) {
+  std::string name = to_utf8(item.filename());
+  if (!utils::content_id::is_valid(name)) {
+    return std::nullopt;
+  }
+  const std::string parent = to_utf8(item.parent_path().filename());
+  if (parent == STEAM_ITEMS_FOLDER) {
+    const bool is_number = std::ranges::all_of(
+        name, [](const char c) { return c >= '0' && c <= '9'; });
+    return is_number ? std::optional(
+                           preview_file{STEAM_PREVIEWS_FOLDER, std::move(name)})
+                     : std::nullopt;
+  }
+  if (parent == "usermaps") {
+    return preview_file{"previews_usermaps", std::move(name)};
+  }
+  if (parent == "mods") {
+    return preview_file{"previews_mods", std::move(name)};
+  }
+  return std::nullopt;
+}
+
+struct preview_item {
+  preview_file file;
+  // From the item's own workshop.json, so it can be another item's
+  std::string claimed_id;
+};
+
+// Which preview the game's menus get for an ID, since an ID is all they have.
+// Steam's folder numbers come first, then other folder names. A claimed ID only
+// counts if no folder has that name, so it can't take over another item's.
+inline std::unordered_map<std::string, preview_file>
+assign_preview_ids(const std::vector<preview_item> &items) {
+  std::unordered_map<std::string, preview_file> result;
+  for (const bool from_steam : {true, false}) {
+    for (const preview_item &item : items) {
+      if ((item.file.folder == STEAM_PREVIEWS_FOLDER) == from_steam) {
+        result.try_emplace(item.file.name, item.file);
+      }
+    }
+  }
+  for (const preview_item &item : items) {
+    if (utils::content_id::is_valid(item.claimed_id)) {
+      result.try_emplace(item.claimed_id, item.file);
+    }
+  }
+  return result;
+}
+
 struct image_size {
   uint32_t width{};
   uint32_t height{};

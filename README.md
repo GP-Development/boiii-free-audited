@@ -133,13 +133,16 @@ It has no web page, opens no links and downloads nothing. You can:
   the game's menu.
 - Choose green or amber, and turn the screen effects off.
 
-The pictures are copies that the game saved in
-`%LOCALAPPDATA%\boiii\cache\mod_previews`. The launcher never opens a picture
-that came with a map or mod, so a new one shows `[ NO SIGNAL ]` until the game
-has started once with it installed. If the launcher is still open then, switch
-back to it and it looks again. For its own maps, the game saves its preview
-pictures in `cache\official_previews` the first time it reaches the main menu
-without a mod loaded.
+The pictures are copies that the game saved in `%LOCALAPPDATA%\boiii\cache`, in
+`previews_steam`, `previews_mods` and `previews_usermaps`. Each is named after
+the item's folder, not after the ID that its author wrote in `workshop.json`, so
+no item can replace another's picture. Older versions used `mod_previews`, which
+you can delete. The launcher never opens a picture that came with a map or mod,
+so a new one shows `[ NO SIGNAL ]` until the game has started once with it
+installed. If the launcher is still open then, switch back to it and it looks
+again. For its own maps, the game saves its preview pictures in
+`cache\official_previews` the first time it reaches the main menu without a mod
+loaded.
 
 Press **Launch** or Enter to start the game, and **Exit** or Esc to close the
 window. Tab and the arrow keys move between the controls, and Space presses the

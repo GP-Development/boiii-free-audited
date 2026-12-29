@@ -21,7 +21,6 @@
 #include <rapidjson/document.h>
 
 #include <edition.hpp>
-#include <utils/content_id.hpp>
 
 #include "official_maps.hpp"
 #include "preview_files.hpp"
@@ -378,9 +377,9 @@ enum class item_source : uint8_t { official, game_folder, steam };
 struct installed_item {
   std::string name;
   std::string folder;
-  // The ID the game caches this item's preview under, or empty. Unlike the
-  // texts above it is not cleaned up for display, so never show it.
-  std::string preview_id;
+  // Unlike the texts above, its name is not cleaned up for display, so never
+  // show it
+  std::optional<preview_file> preview;
   bool is_map{};
   item_source source = item_source::game_folder;
 };
@@ -392,11 +391,6 @@ inline std::string to_lower_ascii(std::string text) {
                : character;
   });
   return text;
-}
-
-inline std::string to_utf8(const std::filesystem::path &path) {
-  const std::u8string text = path.u8string();
-  return {text.begin(), text.end()};
 }
 
 template <typename Callback>
@@ -475,41 +469,6 @@ detect_map_folder(const std::filesystem::path &folder) {
 }
 
 // Previews
-
-// The longest ID the game stores in UGCItem::publisherId
-constexpr size_t MAX_GAME_ID_LENGTH = 31;
-
-// The ID the game caches this folder's preview under, or empty if it has none.
-// It becomes part of a path, so only names content_id allows are returned.
-inline std::string find_preview_id(const std::filesystem::path &folder,
-                                   const bool from_steam) {
-  std::string id = to_utf8(folder.filename());
-  if (from_steam) {
-    // Steam names these folders after the item's number, which an author can't
-    // choose, unlike the PublisherID in workshop.json
-    const bool is_number = std::ranges::all_of(
-        id, [](const char c) { return c >= '0' && c <= '9'; });
-    return is_number && utils::content_id::is_valid(id) ? id : std::string{};
-  }
-
-  // Same steps as UGC_LoadPool_Impl and load_workshop_data: the folder name,
-  // unless workshop.json names another ID. The game doesn't read that file if
-  // the folder's name is too long for it.
-  if (id.size() <= MAX_GAME_ID_LENGTH) {
-    const std::optional<rapidjson::Document> json =
-        read_json_file(folder / "zone" / "workshop.json");
-    const auto has_text = [&json](const char *key) {
-      const auto member = json->FindMember(key);
-      return member != json->MemberEnd() && member->value.IsString();
-    };
-    if (json && has_text("Title") && has_text("Description") &&
-        has_text("FolderName") && has_text("PublisherID")) {
-      id = json_string(*json, "PublisherID");
-    }
-  }
-  id.resize(std::min(id.size(), MAX_GAME_ID_LENGTH));
-  return utils::content_id::is_valid(id) ? id : std::string{};
-}
 
 // The smallest size with the same shape that still covers the area. Never
 // larger than the image. All sizes must be at least 1.
@@ -599,7 +558,7 @@ read_installed_item(const std::filesystem::path &folder,
       sanitize_display_text(to_utf8(folder.filename()), MAX_TITLE_LENGTH);
   item.is_map = known_is_map.value_or(detected.value_or(false));
   item.source = known_is_map ? item_source::game_folder : item_source::steam;
-  item.preview_id = find_preview_id(folder, !known_is_map);
+  item.preview = find_preview_file(folder);
   if (json) {
     item.name =
         sanitize_display_text(json_string(*json, "Title"), MAX_TITLE_LENGTH);
@@ -626,7 +585,7 @@ list_official_maps(const std::filesystem::path &zone) {
       installed_item item{};
       item.name = map.title.empty() ? file : std::string{map.title};
       item.folder = file;
-      item.preview_id = file;
+      item.preview = preview_file{OFFICIAL_PREVIEWS_FOLDER, file};
       item.is_map = true;
       item.source = item_source::official;
       items.push_back(std::move(item));

@@ -44,7 +44,8 @@ means a crash at startup.
       and the line at the bottom explains it. Enter launches and Esc exits.
 - [ ] A map whose title in `workshop.json` is `%s%n ## ###x` shows exactly that
       text.
-- [ ] An item without a file in `%LOCALAPPDATA%\boiii\cache\mod_previews` shows
+- [ ] An item without a file in `previews_steam`, `previews_mods` or
+      `previews_usermaps` inside `%LOCALAPPDATA%\boiii\cache` shows
       `[ NO SIGNAL ]`. After the game has reached its main menu once, its
       picture is there.
 - [ ] Turn on **Keep launcher open**, delete `cache\official_previews` and every
@@ -62,6 +63,15 @@ means a crash at startup.
       or that the game has none loaded, but every PNG it does save is right.
 - [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
       not change the picture of Shadows of Evil.
+- [ ] Copy a mod to `mods\copycat`, give it another picture, and set the
+      `PublisherID` in its `workshop.json` to the number of an item subscribed
+      to in Steam. After a game start, the launcher shows each with its own
+      picture, and the Steam item still has its own in the game's Mods and
+      Workshop menus. The copycat may show the Steam item's picture there,
+      because the menus only know its ID.
+- [ ] A Steam item whose `PublisherID` is not its folder number, and an added
+      map or mod with a `PublisherID` that no other item has, show their picture
+      in the launcher and in the game's menus.
 - [ ] With the launcher and the game closed, replace cached previews of added
       items with a text file, a cut-off PNG, a PNG of 4000x4000 pixels, a file
       over 4 MiB, and a link to a good PNG made with `mklink`. Each shows
