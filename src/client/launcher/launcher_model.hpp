@@ -361,15 +361,22 @@ inline std::string_view limit_characters(const std::string_view text,
 
 // Appearance
 
-enum class theme : uint8_t { green, amber };
+enum class theme : uint8_t { orange, green, amber };
 
 struct appearance {
-  theme colors = theme::green;
+  theme colors = theme::orange;
   bool effects = true;
 };
 
 constexpr std::string_view theme_name(const theme value) {
-  return value == theme::amber ? "amber" : "green";
+  switch (value) {
+  case theme::green:
+    return "green";
+  case theme::amber:
+    return "amber";
+  default:
+    return "orange";
+  }
 }
 
 constexpr std::string_view effects_name(const bool enabled) {
@@ -381,8 +388,10 @@ constexpr std::string_view effects_name(const bool enabled) {
 inline appearance parse_appearance(const std::optional<std::string> &colors,
                                    const std::optional<std::string> &effects) {
   appearance result;
-  if (colors == theme_name(theme::amber)) {
-    result.colors = theme::amber;
+  for (const theme value : {theme::green, theme::amber}) {
+    if (colors == theme_name(value)) {
+      result.colors = value;
+    }
   }
   if (effects == effects_name(false)) {
     result.effects = false;
@@ -695,7 +704,7 @@ struct rectangle {
 constexpr int32_t WINDOW_WIDTH = 1100;
 constexpr int32_t WINDOW_HEIGHT = 760;
 constexpr rectangle HEADER{0, 0, WINDOW_WIDTH, 148};
-constexpr rectangle NAME_BOX{839, 73, 1066, 129};
+constexpr rectangle NAME_BOX{806, 60, 1066, 122};
 constexpr rectangle MINIMIZE_BUTTON{1027, 21, 1048, 43};
 constexpr rectangle CLOSE_BUTTON{1048, 21, 1069, 43};
 

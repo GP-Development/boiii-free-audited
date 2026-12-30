@@ -6,6 +6,8 @@
 
 #include <cfloat>
 #include <cmath>
+#include <initializer_list>
+#include <numbers>
 
 // Names, folders and titles come from strangers. They are only ever passed to
 // ImDrawList::AddText, which shows any text as it is: a function that takes a
@@ -15,86 +17,50 @@ namespace launcher {
 namespace {
 // Colors
 
+// The accent shows what is on, chosen or focused. Everything else is grey.
 struct palette {
   ImU32 main;
-  // Between main and dim, for options that are off
-  ImU32 option;
-  ImU32 dim;
-  ImU32 border;
-  ImU32 warning;
-  ImU32 background;
-  ImU32 background_center;
+  // Darker, for glow and the lower edge of buttons
+  ImU32 deep;
+  // Lighter, for the frame around the control that has the keyboard focus
   ImU32 highlight;
 };
 
-constexpr palette GREEN{
-    IM_COL32(0x5D, 0xFF, 0x9A, 0xFF), IM_COL32(0x46, 0xCE, 0x7B, 0xFF),
-    IM_COL32(0x2F, 0x9D, 0x5D, 0xFF), IM_COL32(0x2B, 0x7D, 0x4C, 0xFF),
-    IM_COL32(0xFF, 0xB5, 0x45, 0xFF), IM_COL32(0x03, 0x05, 0x04, 0xFF),
-    IM_COL32(0x08, 0x17, 0x0E, 0xFF), IM_COL32(0xB4, 0xFF, 0xD0, 0xFF)};
-constexpr palette AMBER{
-    IM_COL32(0xFF, 0xBE, 0x4D, 0xFF), IM_COL32(0xD6, 0x9C, 0x3A, 0xFF),
-    IM_COL32(0xAD, 0x7A, 0x28, 0xFF), IM_COL32(0x8A, 0x61, 0x20, 0xFF),
-    IM_COL32(0xFF, 0x6B, 0x5E, 0xFF), IM_COL32(0x05, 0x04, 0x02, 0xFF),
-    IM_COL32(0x17, 0x0F, 0x05, 0xFF), IM_COL32(0xFF, 0xE2, 0xA8, 0xFF)};
+// The same orange as the tabs of the Workshop menu in the game
+// (data/ui_scripts/workshop_menu)
+constexpr palette ORANGE{IM_COL32(0xFF, 0x73, 0x00, 0xFF),
+                         IM_COL32(0xC4, 0x40, 0x06, 0xFF),
+                         IM_COL32(0xFF, 0xC4, 0x86, 0xFF)};
+constexpr palette GREEN{IM_COL32(0x3D, 0xDC, 0x7C, 0xFF),
+                        IM_COL32(0x14, 0x86, 0x46, 0xFF),
+                        IM_COL32(0xB4, 0xFF, 0xD0, 0xFF)};
+constexpr palette AMBER{IM_COL32(0xFF, 0xBE, 0x4D, 0xFF),
+                        IM_COL32(0xB8, 0x78, 0x14, 0xFF),
+                        IM_COL32(0xFF, 0xE8, 0xBC, 0xFF)};
+
+constexpr ImU32 TEXT = IM_COL32(0xF4, 0xF4, 0xF6, 0xFF);
+// For options that are off
+constexpr ImU32 SOFT_TEXT = IM_COL32(0xC6, 0xC7, 0xCC, 0xFF);
+constexpr ImU32 DIM_TEXT = IM_COL32(0x9A, 0x9C, 0xA3, 0xFF);
+constexpr ImU32 LINE = IM_COL32(0x3A, 0x3D, 0x44, 0xFF);
+constexpr ImU32 PLATE = IM_COL32(0x14, 0x16, 0x1A, 0xFF);
+constexpr ImU32 WARNING = IM_COL32(0xFF, 0x5A, 0x4A, 0xFF);
+constexpr ImU32 BACKGROUND = IM_COL32(0x08, 0x09, 0x0B, 0xFF);
+constexpr ImU32 BACKGROUND_CENTER = IM_COL32(0x20, 0x22, 0x27, 0xFF);
+
+constexpr const palette &find_palette(const theme colors) {
+  switch (colors) {
+  case theme::green:
+    return GREEN;
+  case theme::amber:
+    return AMBER;
+  default:
+    return ORANGE;
+  }
+}
 
 constexpr ImU32 with_alpha(const ImU32 color, const uint32_t alpha) {
   return (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
-}
-
-// Pixel art. Each character is one square, "#" is filled.
-
-template <size_t Rows> using pixel_art = std::array<std::string_view, Rows>;
-
-// Only the letters of the title. The stems are two squares wide, so that the
-// word stays solid with the scanlines on top.
-using letter = pixel_art<7>;
-
-constexpr letter find_letter(const char character) {
-  switch (character) {
-  case 'A':
-    return {".####.", "##..##", "##..##", "######",
-            "##..##", "##..##", "##..##"};
-  case 'B':
-    return {"#####.", "##..##", "##..##", "#####.",
-            "##..##", "##..##", "#####."};
-  case 'C':
-    return {".####.", "##..##", "##....", "##....",
-            "##....", "##..##", ".####."};
-  case 'D':
-    return {"#####.", "##..##", "##..##", "##..##",
-            "##..##", "##..##", "#####."};
-  case 'F':
-    return {"######", "##....", "##....", "#####.",
-            "##....", "##....", "##...."};
-  case 'I':
-    return {"##", "##", "##", "##", "##", "##", "##"};
-  case 'K':
-    return {"##..##", "##..##", "##.##.", "####..",
-            "##.##.", "##..##", "##..##"};
-  case 'L':
-    return {"##...", "##...", "##...", "##...", "##...", "##...", "#####"};
-  case 'O':
-    return {".####.", "##..##", "##..##", "##..##",
-            "##..##", "##..##", ".####."};
-  case 'P':
-    return {"#####.", "##..##", "##..##", "#####.",
-            "##....", "##....", "##...."};
-  case 'S':
-    return {".#####", "##....", "##....", ".####.",
-            "....##", "....##", "#####."};
-  case 'T':
-    return {"######", "..##..", "..##..", "..##..",
-            "..##..", "..##..", "..##.."};
-  case 'U':
-    return {"##..##", "##..##", "##..##", "##..##",
-            "##..##", "##..##", ".####."};
-  case 'Y':
-    return {"##..##", "##..##", "##..##", ".####.",
-            "..##..", "..##..", "..##.."};
-  default:
-    return {"...", "...", "...", "...", "...", "...", "..."};
-  }
 }
 
 // Contents
@@ -148,12 +114,17 @@ static_assert(std::size(STARTUP_ROWS) + std::size(COMPATIBILITY_ROWS) +
                   ADVANCED_ROW_COUNT + 1 ==
               LAUNCH_OPTIONS.size());
 
-// Font sizes
-constexpr float SMALL_TEXT = 13;
+// Sizes of letters. ImGui wants the height of a whole line instead, which the
+// painter works out.
+constexpr float TINY_TEXT = 12.5F;
+constexpr float SMALL_TEXT = 13.5F;
 constexpr float NORMAL_TEXT = 15;
-constexpr float LARGE_TEXT = 18;
+constexpr float LARGE_TEXT = 19;
 
-constexpr float BLOCK_CURSOR_WIDTH = 9;
+// Measurements of the Saira fonts, as a part of the letter size
+constexpr float LINE_HEIGHT = 1.574F;
+// From the top of a line to the middle of its capitals
+constexpr float CAPITALS_MIDDLE = 0.791F;
 
 struct control {
   bool pressed = false;
@@ -180,31 +151,45 @@ class painter {
 public:
   painter(const fonts &fonts, const float scale, const appearance &look)
       : fonts_(fonts), scale_(scale), effects_(look.effects),
-        colors_(look.colors == theme::amber ? AMBER : GREEN),
-        list_(ImGui::GetWindowDrawList()) {}
+        colors_(find_palette(look.colors)), list_(ImGui::GetWindowDrawList()) {}
 
   [[nodiscard]] const palette &colors() const { return colors_; }
   [[nodiscard]] float scale() const { return scale_; }
+  [[nodiscard]] bool effects() const { return effects_; }
   [[nodiscard]] ImDrawList *list() const { return list_; }
+  [[nodiscard]] ImFont *regular() const { return fonts_.regular; }
+  [[nodiscard]] ImFont *bold() const { return fonts_.bold; }
+  [[nodiscard]] ImFont *title() const { return fonts_.title; }
   void set_list(ImDrawList *list) { list_ = list; }
 
   [[nodiscard]] ImVec2 at(const float x, const float y) const {
     return {std::round(x * scale_), std::round(y * scale_)};
   }
 
-  // Whole pixels, or thin parts of letters blur away, such as the underscores
-  // in folder names
-  [[nodiscard]] float pixel_size(const float text_size) const {
-    return std::round(text_size * scale_);
-  }
-
   [[nodiscard]] float line() const {
     return std::max(1.0F, std::round(scale_));
   }
 
+  // Shapes
+
   void fill(const rectangle &area, const ImU32 color) const {
     list_->AddRectFilled(at(area.left, area.top), at(area.right, area.bottom),
                          color);
+  }
+
+  // From one color at the left to another at the right
+  void fade(const rectangle &area, const ImU32 left, const ImU32 right) const {
+    list_->AddRectFilledMultiColor(at(area.left, area.top),
+                                   at(area.right, area.bottom), left, right,
+                                   right, left);
+  }
+
+  // One screen pixel high at 100% scaling, along the top or bottom of an area
+  void top_line(const rectangle &area, const ImU32 color) const {
+    fill({area.left, area.top, area.right, area.top + 1}, color);
+  }
+  void bottom_line(const rectangle &area, const ImU32 color) const {
+    fill({area.left, area.bottom - 1, area.right, area.bottom}, color);
   }
 
   void outline(const rectangle &area, const ImU32 color) const {
@@ -212,14 +197,55 @@ public:
                    0, 0, line());
   }
 
-  void double_line(const float left, const float right, const float y,
-                   const ImU32 color) const {
-    fill({left, y, right, y + 1}, color);
-    fill({left, y + 2, right, y + 3}, color);
+  // Leans to the right by `slant`
+  void slanted(const rectangle &area, const float slant,
+               const ImU32 color) const {
+    list_->AddQuadFilled(
+        at(area.left + slant, area.top), at(area.right + slant, area.top),
+        at(area.right, area.bottom), at(area.left, area.bottom), color);
+  }
+
+  // A plate without its top left and bottom right corners
+  void cut_plate(const rectangle &area, const float cut, const ImU32 color,
+                 const ImU32 edge) const {
+    const std::array points{
+        at(area.left + cut, area.top),     at(area.right, area.top),
+        at(area.right, area.bottom - cut), at(area.right - cut, area.bottom),
+        at(area.left, area.bottom),        at(area.left, area.top + cut)};
+    const auto count = static_cast<int32_t>(points.size());
+    list_->AddConvexPolyFilled(points.data(), count, color);
+    list_->AddPolyline(points.data(), count, edge, ImDrawFlags_Closed, line());
+  }
+
+  // A line through all points. Not rounded to whole pixels, or slanted parts
+  // would look bent.
+  void path(const std::initializer_list<ImVec2> points, const ImU32 color,
+            const float width) const {
+    list_->PathClear();
+    for (const ImVec2 &point : points) {
+      list_->PathLineTo({point.x * scale_, point.y * scale_});
+    }
+    list_->PathStroke(color, 0, width * scale_);
+  }
+
+  // Like the strips of molten metal on the game's cover: a bright core with a
+  // wide, faint glow. `strength` goes from 0 to 1.
+  void molten(const std::initializer_list<ImVec2> points,
+              const float strength) const {
+    const auto alpha = [strength](const float value) {
+      return static_cast<uint32_t>(value * strength);
+    };
+    if (effects_) {
+      for (const float width : {26.0F, 18.0F, 12.0F, 8.0F}) {
+        path(points, with_alpha(colors_.deep, alpha(26)), width);
+      }
+    }
+    path(points, with_alpha(colors_.main, alpha(215)), 3.2F);
+    path(points, with_alpha(colors_.highlight, alpha(200)), 1.1F);
   }
 
   // A soft glow around bright areas: a few larger, faint copies
-  void glow(const rectangle &area, const ImU32 color) const {
+  void glow(const rectangle &area) const {
     if (!effects_) {
       return;
     }
@@ -227,96 +253,76 @@ public:
       const auto grow = static_cast<float>(i) * 1.5F;
       list_->AddRectFilled(at(area.left - grow, area.top - grow),
                            at(area.right + grow, area.bottom + grow),
-                           with_alpha(color, 12), grow * scale_);
+                           with_alpha(colors_.main, 12), grow * scale_);
     }
+  }
+
+  // Text
+
+  // What ImGui calls the font size. Whole pixels, or thin parts of letters blur
+  // away, such as the underscores in folder names.
+  [[nodiscard]] float line_size(const float text_size) const {
+    return std::round(text_size * LINE_HEIGHT * scale_);
+  }
+
+  // Where a line has to start so that its capitals are centered on `y`
+  [[nodiscard]] ImVec2 line_start(const float x, const float y,
+                                  const float text_size) const {
+    const float above = line_size(text_size) * CAPITALS_MIDDLE / LINE_HEIGHT;
+    return {std::round(x * scale_), std::round((y * scale_) - above)};
   }
 
   [[nodiscard]] float text_width(const std::string_view text, const float size,
-                                 const bool bold = false,
-                                 const float spacing = 0) const {
-    const float width =
-        font(bold)
-            ->CalcTextSizeA(pixel_size(size), FLT_MAX, 0, text.data(),
-                            text.data() + text.size())
-            .x /
-        scale_;
-    return width + (spacing * static_cast<float>(text.size()));
-  }
-
-  [[nodiscard]] float text_height(const std::string_view text, const float size,
-                                  const bool bold, const float width) const {
-    return font(bold)
-               ->CalcTextSizeA(pixel_size(size), FLT_MAX, width * scale_,
-                               text.data(), text.data() + text.size())
-               .y /
+                                 ImFont *const font) const {
+    return font->CalcTextSizeA(line_size(size), FLT_MAX, 0, text.data(),
+                               text.data() + text.size())
+               .x /
            scale_;
   }
 
-  // Vertically centered on `y`. With `wrap_width`, `y` is the top instead.
+  // Vertically centered on `y`
   void text(const float x, const float y, const std::string_view text,
-            const float size, const ImU32 color, const bool bold = false,
-            const float wrap_width = 0, const bool glowing = false) const {
-    const ImVec2 position = at(x, wrap_width > 0 ? y : y - (size / 2));
-    const auto add = [&](const ImVec2 offset, const ImU32 text_color) {
-      list_->AddText(font(bold), pixel_size(size),
-                     {position.x + offset.x, position.y + offset.y}, text_color,
-                     text.data(), text.data() + text.size(),
-                     wrap_width * scale_);
-    };
-    if (effects_ && glowing) {
-      const float inner = 1.0F * scale_;
-      const float outer = 2.2F * scale_;
-      const ImU32 faint = with_alpha(color, 20);
-      for (const ImVec2 offset :
-           {ImVec2{-inner, 0}, ImVec2{inner, 0}, ImVec2{0, -inner},
-            ImVec2{0, inner}, ImVec2{-outer, 0}, ImVec2{outer, 0},
-            ImVec2{0, -outer}, ImVec2{0, outer}}) {
-        add(offset, faint);
-      }
+            const float size, const ImU32 color, ImFont *const font) const {
+    list_->AddText(font, line_size(size), line_start(x, y, size), color,
+                   text.data(), text.data() + text.size());
+  }
+
+  void centered_text(const rectangle &area, const std::string_view text,
+                     const float size, const ImU32 color,
+                     ImFont *const font) const {
+    this->text((area.left + area.right - text_width(text, size, font)) / 2,
+               (area.top + area.bottom) / 2, text, size, color, font);
+  }
+
+  // Ends in "..." if the text is wider than `width`
+  void fitted_text(const float x, const float y, const std::string_view text,
+                   const float size, const ImU32 color, ImFont *const font,
+                   const float width) const {
+    if (text_width(text, size, font) <= width) {
+      this->text(x, y, text, size, color, font);
+      return;
     }
-    add({0, 0}, color);
+    constexpr std::string_view DOTS = "...";
+    const char *end = nullptr;
+    font->CalcTextSizeA(line_size(size),
+                        (width - text_width(DOTS, size, font)) * scale_, 0,
+                        text.data(), text.data() + text.size(), &end);
+    const std::string_view start(text.data(), end);
+    this->text(x, y, trim_spaces(start).append(DOTS), size, color, font);
   }
 
   // Only for the launcher's own texts, which are plain ASCII
   void spaced_text(float x, const float y, const std::string_view text,
-                   const float size, const ImU32 color, const float spacing,
-                   const bool bold = false) const {
+                   const float size, const ImU32 color,
+                   const float spacing) const {
     for (size_t i = 0; i < text.size(); ++i) {
       const std::string_view character = text.substr(i, 1);
-      this->text(x, y, character, size, color, bold);
-      x += text_width(character, size, bold) + spacing;
+      this->text(x, y, character, size, color, fonts_.bold);
+      x += text_width(character, size, fonts_.bold) + spacing;
     }
-  }
-
-  template <size_t Rows>
-  void pixels(const float x, const float y, const pixel_art<Rows> &art,
-              const ImVec2 step, const float gap, const ImU32 color,
-              const bool glowing = false) const {
-    const auto draw = [&](const float grow, const ImU32 square_color) {
-      for (size_t row = 0; row < Rows; ++row) {
-        for (size_t column = 0; column < art[row].size(); ++column) {
-          if (art[row][column] == '#') {
-            const float left = x + (static_cast<float>(column) * step.x) - grow;
-            const float top = y + (static_cast<float>(row) * step.y) - grow;
-            fill({left, top, left + step.x - gap + (2 * grow),
-                  top + step.y - gap + (2 * grow)},
-                 square_color);
-          }
-        }
-      }
-    };
-    if (effects_ && glowing) {
-      draw(4, with_alpha(color, 14));
-      draw(2, with_alpha(color, 22));
-    }
-    draw(0, color);
   }
 
 private:
-  [[nodiscard]] ImFont *font(const bool bold) const {
-    return bold ? fonts_.bold : fonts_.regular;
-  }
-
   const fonts &fonts_;
   float scale_;
   bool effects_;
@@ -343,18 +349,31 @@ void draw_focus(const painter &paint, const rectangle &area,
                 const control &state) {
   if (state.focused) {
     paint.outline(
-        {area.left - 3, area.top - 3, area.right + 3, area.bottom + 3},
+        {area.left - 2, area.top - 2, area.right + 2, area.bottom + 2},
         paint.colors().highlight);
   }
 }
 
-void draw_heading(const painter &paint, const float x, const float y,
-                  const std::string_view title) {
-  paint.text(x, y, title, NORMAL_TEXT, paint.colors().main, true, 0, true);
+// Capital letters, for the launcher's own texts and the player's initial. Other
+// characters than a to z stay as they are.
+std::string to_upper_ascii(const std::string_view text) {
+  std::string result{text};
+  std::ranges::transform(result, result.begin(), [](const char character) {
+    return character >= 'a' && character <= 'z'
+               ? static_cast<char>(character - ('a' - 'A'))
+               : character;
+  });
+  return result;
 }
 
-// A button with a switch like "OFF [##--]". The word, the position and the
-// brightness all show the state, so it doesn't depend on seeing the color.
+void draw_heading(const painter &paint, const float x, const float y,
+                  const std::string_view title) {
+  paint.slanted({x, y - 6, x + 4, y + 6}, 3, paint.colors().main);
+  paint.text(x + 13, y, title, NORMAL_TEXT, TEXT, paint.bold());
+}
+
+// A button with a switch. The word, the position and the brightness all show
+// the state, so it doesn't depend on seeing the color.
 bool draw_toggle(const painter &paint, const char *id, const rectangle &area,
                  const std::string_view label, const bool on,
                  const std::string_view help_text, help_line &help,
@@ -363,27 +382,53 @@ bool draw_toggle(const painter &paint, const char *id, const rectangle &area,
   const control state = add_control(paint, id, area);
   help.offer(state, help_text);
 
-  const ImU32 bright = warn ? colors.warning : colors.main;
-  paint.fill(area,
-             with_alpha(bright, (on ? 34U : 10U) + (state.hovered ? 20U : 0U)));
-  paint.outline(area, on ? bright
-                         : with_alpha(warn ? colors.warning : colors.dim,
-                                      state.hovered ? 255 : 190));
-
-  constexpr float PADDING = 12;
-  const float middle = (area.top + area.bottom) / 2;
-  const float label_y = note.empty() ? middle : middle - 8;
-  const ImU32 label_color = on || warn ? bright : colors.option;
-  paint.text(area.left + PADDING, label_y, label, NORMAL_TEXT, label_color);
-  if (!note.empty()) {
-    paint.text(area.left + PADDING, middle + 9, note, SMALL_TEXT, bright);
+  const bool lit = state.focused || state.hovered;
+  const ImU32 bright = warn ? WARNING : colors.main;
+  paint.fill(area, with_alpha(PLATE, 232));
+  if (on) {
+    paint.fade(area, with_alpha(bright, 58), with_alpha(bright, 8));
+  }
+  paint.top_line(area, with_alpha(LINE, 210));
+  paint.fill({area.left, area.top, area.left + 3, area.bottom},
+             on || warn ? bright : LINE);
+  if (lit) {
+    paint.fade(area, with_alpha(colors.main, 120), with_alpha(colors.main, 26));
+    paint.top_line(area, colors.main);
+    paint.bottom_line(area, colors.main);
   }
 
-  const std::string_view text = on ? "ON [--##]" : "OFF [##--]";
-  paint.text(area.right - PADDING - paint.text_width(text, NORMAL_TEXT, on),
-             label_y, text, NORMAL_TEXT, on ? bright : colors.dim, on, 0, on);
+  constexpr float PADDING = 15;
+  const float middle = (area.top + area.bottom) / 2;
+  const float label_y = note.empty() ? middle : middle - 8;
+  paint.text(area.left + PADDING, label_y, to_upper_ascii(label), NORMAL_TEXT,
+             on || lit ? TEXT : SOFT_TEXT, paint.regular());
+  if (!note.empty()) {
+    paint.text(area.left + PADDING, middle + 10, note, SMALL_TEXT, bright,
+               paint.regular());
+  }
+
+  constexpr float SLANT = 4;
+  constexpr float HALF = 15;
+  const float left = area.right - 46;
+  const float right = left + HALF + 3;
+  paint.slanted({left, label_y - 5, left + HALF, label_y + 5}, SLANT,
+                on ? LINE : DIM_TEXT);
+  paint.slanted({right, label_y - 5, right + HALF, label_y + 5}, SLANT,
+                on ? bright : LINE);
+  const std::string_view word = on ? "ON" : "OFF";
+  ImFont *const font = on ? paint.bold() : paint.regular();
+  paint.text(left - 9 - paint.text_width(word, NORMAL_TEXT, font), label_y,
+             word, NORMAL_TEXT, on ? bright : DIM_TEXT, font);
   draw_focus(paint, area, state);
   return state.pressed;
+}
+
+constexpr float CHOICE_PADDING = 26;
+
+float choice_width(const painter &paint, const std::string_view label) {
+  // Bold, although only the chosen one is, so that choosing moves nothing
+  return std::ceil(paint.text_width(label, NORMAL_TEXT, paint.bold())) +
+         CHOICE_PADDING;
 }
 
 bool draw_choice(const painter &paint, const char *id, const rectangle &area,
@@ -392,30 +437,20 @@ bool draw_choice(const painter &paint, const char *id, const rectangle &area,
   const control state = add_control(paint, id, area);
   if (chosen) {
     paint.fill(area, colors.main);
+    paint.top_line(area, colors.highlight);
+    paint.fill({area.left, area.bottom - 2, area.right, area.bottom},
+               colors.deep);
   } else {
-    if (state.hovered) {
-      paint.fill(area, with_alpha(colors.main, 30));
-    }
-    paint.outline(area, with_alpha(colors.dim, state.hovered ? 255 : 190));
+    paint.fill(area, with_alpha(state.hovered ? LINE : PLATE, 235));
+    paint.bottom_line(area, LINE);
   }
-  const float width = paint.text_width(label, NORMAL_TEXT);
-  paint.text((area.left + area.right - width) / 2, (area.top + area.bottom) / 2,
-             label, NORMAL_TEXT, chosen ? colors.background : colors.option);
+  paint.centered_text(area, label, NORMAL_TEXT, chosen ? BACKGROUND : SOFT_TEXT,
+                      chosen ? paint.bold() : paint.regular());
   draw_focus(paint, area, state);
   return state.pressed;
 }
 
 // Header
-
-void draw_title(const painter &paint, float x, const float y, const float step,
-                const float gap, const std::string_view title,
-                const bool glowing) {
-  for (const char character : title) {
-    const letter art = find_letter(character);
-    paint.pixels(x, y, art, {step, step}, gap, paint.colors().main, glowing);
-    x += static_cast<float>(art[0].size() + 1) * step;
-  }
-}
 
 int edit_name(ImGuiInputTextCallbackData *data) {
   if (data->EventFlag == ImGuiInputTextFlags_CallbackEdit) {
@@ -431,30 +466,46 @@ int edit_name(ImGuiInputTextCallbackData *data) {
   return 0;
 }
 
-void draw_name_box(const painter &paint, view_state &state,
-                   const fonts &fonts) {
+// A hexagon with the first letter of the name, like an emblem
+void draw_emblem(const painter &paint, const ImVec2 center,
+                 const std::string_view name) {
   const palette &colors = paint.colors();
-  const rectangle box{NAME_BOX.left, NAME_BOX.top + 20, NAME_BOX.right,
-                      NAME_BOX.bottom};
-  draw_heading(paint, box.left, NAME_BOX.top + 6, "PLAYER NAME");
-  paint.fill(box, with_alpha(colors.main, 10));
-  paint.outline(box, with_alpha(colors.dim, 150));
+  const float scale = paint.scale();
+  const ImVec2 middle = paint.at(center.x, center.y);
+  paint.list()->AddNgonFilled(middle, 23 * scale, BACKGROUND, 6);
+  paint.list()->AddNgon(middle, 23 * scale, colors.main, 6, 1.6F * scale);
+  paint.list()->AddNgon(middle, 18.5F * scale, with_alpha(colors.main, 90), 6,
+                        paint.line());
+  paint.centered_text({center.x, center.y, center.x, center.y},
+                      to_upper_ascii(limit_characters(name, 1)), 22, TEXT,
+                      paint.bold());
+}
 
-  constexpr float MIDDLE = (NAME_BOX.top + 20 + NAME_BOX.bottom) / 2;
-  constexpr float TEXT_LEFT = NAME_BOX.left + 32;
-  paint.text(NAME_BOX.left + 13, MIDDLE, ">", LARGE_TEXT, colors.main);
+void draw_name_box(const painter &paint, view_state &state) {
+  const palette &colors = paint.colors();
+  paint.fill(NAME_BOX, with_alpha(PLATE, 225));
+  paint.fade(NAME_BOX, with_alpha(colors.main, 46), 0);
+  paint.fill({NAME_BOX.left, NAME_BOX.top, NAME_BOX.right, NAME_BOX.top + 2},
+             colors.main);
+  paint.bottom_line(NAME_BOX, LINE);
 
-  // ImGui edits the text, but its thin cursor is hidden: the block below
-  // replaces it
-  ImGui::PushFont(fonts.regular, paint.pixel_size(LARGE_TEXT));
-  ImGui::PushStyleColor(ImGuiCol_Text, colors.main);
+  constexpr float LEFT = NAME_BOX.left + 68;
+  constexpr float RIGHT = NAME_BOX.right - 12;
+  constexpr float MIDDLE = NAME_BOX.top + 40;
+  paint.text(LEFT, NAME_BOX.top + 17, "PLAYER NAME", SMALL_TEXT, colors.main,
+             paint.bold());
+
+  // ImGui edits the text, but its cursor is hidden: it is as high as a line,
+  // which is a lot more than a letter in this font
+  ImGui::PushFont(paint.bold(), paint.line_size(LARGE_TEXT));
+  ImGui::PushStyleColor(ImGuiCol_Text, TEXT);
   ImGui::PushStyleColor(ImGuiCol_InputTextCursor, 0);
   ImGui::PushStyleColor(ImGuiCol_FrameBg, 0);
   ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
-  ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, with_alpha(colors.main, 90));
+  ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, with_alpha(colors.main, 110));
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {0, 0});
-  ImGui::SetCursorScreenPos(paint.at(TEXT_LEFT, MIDDLE - (LARGE_TEXT / 2)));
-  ImGui::SetNextItemWidth((NAME_BOX.right - TEXT_LEFT - 8) * paint.scale());
+  ImGui::SetCursorScreenPos(paint.line_start(LEFT, MIDDLE, LARGE_TEXT));
+  ImGui::SetNextItemWidth((RIGHT - LEFT) * paint.scale());
   if (state.focus_name) {
     ImGui::SetKeyboardFocusHere();
     state.focus_name = false;
@@ -465,6 +516,7 @@ void draw_name_box(const painter &paint, view_state &state,
                        ImGuiInputTextFlags_NoHorizontalScroll,
                    edit_name, &state);
   const bool active = ImGui::IsItemActive();
+  const bool hovered = ImGui::IsItemHovered();
   const bool focused =
       active || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
   ImGui::PopStyleVar();
@@ -472,22 +524,24 @@ void draw_name_box(const painter &paint, view_state &state,
   ImGui::PopFont();
 
   const std::string_view name(state.player_name.data());
-  const size_t cursor =
-      active ? std::min(static_cast<size_t>(std::max(state.name_cursor, 0)),
-                        name.size())
-             : name.size();
-  const float x =
-      TEXT_LEFT + paint.text_width(name.substr(0, cursor), LARGE_TEXT);
-  // Like in a terminal: solid while typing goes here, otherwise hollow
-  const rectangle block{x, MIDDLE - 9, x + BLOCK_CURSOR_WIDTH, MIDDLE + 8};
+  draw_emblem(paint,
+              {NAME_BOX.left + 33, (NAME_BOX.top + NAME_BOX.bottom + 2) / 2},
+              name);
+  // The line under the name shows that it can be changed
+  paint.fill({LEFT, NAME_BOX.bottom - 9, RIGHT, NAME_BOX.bottom - 8},
+             focused || hovered ? colors.main : DIM_TEXT);
   if (active) {
-    paint.fill(block,
-               with_alpha(colors.main, cursor < name.size() ? 110 : 255));
-  } else {
-    paint.outline(block, colors.dim);
+    const size_t cursor = std::min(
+        static_cast<size_t>(std::max(state.name_cursor, 0)), name.size());
+    // A name of only wide letters is wider than the box, which cuts it off
+    const float x = std::min(LEFT + paint.text_width(name.substr(0, cursor),
+                                                     LARGE_TEXT, paint.bold()),
+                             RIGHT);
+    paint.fill({x, MIDDLE - 9, x + 2, MIDDLE + 9}, colors.highlight);
   }
   if (focused) {
-    paint.outline({box.left - 3, box.top - 3, box.right + 3, box.bottom + 3},
+    paint.outline({NAME_BOX.left - 3, NAME_BOX.top - 3, NAME_BOX.right + 3,
+                   NAME_BOX.bottom + 3},
                   colors.highlight);
   }
 }
@@ -495,46 +549,82 @@ void draw_name_box(const painter &paint, view_state &state,
 void draw_title_buttons(const painter &paint, view_result &result) {
   const palette &colors = paint.colors();
   const control minimize = add_control(paint, "minimize", MINIMIZE_BUTTON);
-  const ImU32 minimize_color = minimize.hovered ? colors.main : colors.dim;
-  paint.fill({1034, 36, 1041, 37}, minimize_color);
+  paint.path({{1033, 36}, {1042, 36}},
+             minimize.hovered ? colors.main : DIM_TEXT, 1.3F);
   draw_focus(paint, MINIMIZE_BUTTON, minimize);
   result.minimize = minimize.pressed;
 
   const control close = add_control(paint, "close", CLOSE_BUTTON);
-  const ImU32 close_color = close.hovered ? colors.main : colors.dim;
   for (const float direction : {-1.0F, 1.0F}) {
-    paint.list()->AddLine(paint.at(1058.5F - (3 * direction), 29),
-                          paint.at(1058.5F + (3 * direction), 35), close_color,
-                          paint.line());
+    paint.path(
+        {{1058.5F - (4 * direction), 28}, {1058.5F + (4 * direction), 36}},
+        close.hovered ? colors.main : DIM_TEXT, 1.3F);
   }
   draw_focus(paint, CLOSE_BUTTON, close);
   result.exit |= close.pressed;
 }
 
+// Three bars close together, a little narrower between top and bottom
+void draw_numeral(const painter &paint, const float x, const float top,
+                  const float bottom) {
+  constexpr float BAR = 12;
+  constexpr float STEP = 16;
+  constexpr float NOTCH = 3;
+  constexpr float SERIF = 11;
+  constexpr float RIGHT = (2 * STEP) + BAR;
+  const ImU32 color = paint.colors().main;
+  paint.glow({x, top, x + RIGHT, bottom});
+  // Keeps the glow out of the gaps
+  paint.fill({x + NOTCH, top, x + RIGHT - NOTCH, bottom}, BACKGROUND);
+  for (int32_t i = 0; i < 3; ++i) {
+    const float left = x + (static_cast<float>(i) * STEP);
+    const float right = left + BAR;
+    paint.fill({left, top, right, top + SERIF}, color);
+    paint.fill({left + (i == 0 ? NOTCH : 0), top + SERIF,
+                right - (i == 2 ? NOTCH : 0), bottom - SERIF},
+               color);
+    paint.fill({left, bottom - SERIF, right, bottom}, color);
+  }
+}
+
 void draw_header(const painter &paint, const std::string_view version) {
-  const float right =
-      paint.text_width(std::string{edition::NAME} + " ", SMALL_TEXT);
-  paint.text(34, 32, edition::NAME, SMALL_TEXT, paint.colors().dim);
-  paint.text(34 + right, 32, version, SMALL_TEXT, paint.colors().dim);
-  draw_title(paint, 34, 51, 3, 0, "CALL OF DUTY", false);
-  draw_title(paint, 34, 80, 8, 1, "BLACK OPS III", true);
+  const std::string product = to_upper_ascii(edition::NAME);
+  paint.text(34, 32, product, SMALL_TEXT, SOFT_TEXT, paint.bold());
+  paint.text(42 + paint.text_width(product, SMALL_TEXT, paint.bold()), 32,
+             version, SMALL_TEXT, DIM_TEXT, paint.regular());
+
+  paint.spaced_text(35, 58, "CALL OF DUTY", 17.5F, SOFT_TEXT, 3.4F);
+  constexpr std::string_view TITLE = "BLACK OPS";
+  constexpr float TITLE_SIZE = 64;
+  constexpr float TITLE_MIDDLE = 99;
+  paint.text(31, TITLE_MIDDLE, TITLE, TITLE_SIZE, TEXT, paint.title());
+  draw_numeral(paint, 43 + paint.text_width(TITLE, TITLE_SIZE, paint.title()),
+               TITLE_MIDDLE - 22, TITLE_MIDDLE + 22);
+
+  paint.fade({34, 138, 1066, 139}, paint.colors().main, LINE);
+  for (const float x : {34.0F, 352.0F, 1063.0F}) {
+    paint.fill({x, 137, x + 3, 140}, TEXT);
+  }
 }
 
 // Launch options
 
-constexpr rectangle LEFT_COLUMN{34, 158, 334, 654};
+constexpr rectangle LEFT_COLUMN{34, 152, 334, 654};
 
 // Returns where the next group starts
 template <size_t Count>
 float draw_options(const painter &paint, view_state &state,
                    const std::string_view title,
                    const option_row (&rows)[Count], float y, help_line &help) {
-  constexpr float HEADING = 34;
-  constexpr float ROW = 29;
-  constexpr float ROW_WITH_NOTE = 44;
-  constexpr float GAP = 5;
-  constexpr float GROUP_GAP = 5;
+  constexpr float HEADING = 29;
+  constexpr float ROW = 30;
+  constexpr float ROW_WITH_NOTE = 46;
+  constexpr float GAP = 4;
+  constexpr float GROUP_GAP = 9;
   draw_heading(paint, LEFT_COLUMN.left, y + 12, title);
+  const float line = LEFT_COLUMN.left + 23 +
+                     paint.text_width(title, NORMAL_TEXT, paint.bold());
+  paint.fill({line, y + 12, LEFT_COLUMN.right, y + 13}, with_alpha(LINE, 160));
   y += HEADING;
   for (const option_row &row : rows) {
     const bool on = has_option(state.options, row.id);
@@ -570,32 +660,37 @@ void draw_option_groups(const painter &paint, view_state &state,
 
 // Installed maps and mods
 
-constexpr rectangle GRID{352, 190, 1066, 656};
-constexpr float CARD_HEIGHT = 108;
+// Three whole rows of cards fit
+constexpr rectangle GRID{352, 185, 1066, 652};
+constexpr float CARD_HEIGHT = 149;
 constexpr float CARD_GAP = 10;
-constexpr size_t CARD_COLUMNS = 2;
-constexpr float SCROLLBAR_WIDTH = 7;
+constexpr size_t CARD_COLUMNS = 3;
+constexpr float SCROLLBAR_WIDTH = 5;
 
 void draw_preview(const painter &paint, const rectangle &area,
                   const preview &image) {
-  const palette &colors = paint.colors();
   if (image.state == preview_state::ready && image.size.width > 0 &&
       image.size.height > 0) {
     const crop part = crop_to_fill(image.size, area.right - area.left,
                                    area.bottom - area.top);
-    // The texture is grey, so this gives it the theme's color
     paint.list()->AddImage(image.texture, paint.at(area.left, area.top),
                            paint.at(area.right, area.bottom),
-                           {part.left, part.top}, {part.right, part.bottom},
-                           colors.main);
+                           {part.left, part.top}, {part.right, part.bottom});
     return;
   }
-  paint.fill(area, with_alpha(colors.main, 14));
+
+  paint.fill(area, IM_COL32(0x10, 0x11, 0x14, 0xFF));
+  const float height = area.bottom - area.top;
+  paint.list()->PushClipRect(paint.at(area.left, area.top),
+                             paint.at(area.right, area.bottom), true);
+  for (float x = area.left - height; x < area.right; x += 11) {
+    paint.path({{x, area.bottom}, {x + height, area.top}},
+               IM_COL32(0xFF, 0xFF, 0xFF, 9), 3);
+  }
+  paint.list()->PopClipRect();
   if (image.state == preview_state::missing) {
-    constexpr std::string_view MESSAGE = "[ NO SIGNAL ]";
-    const float width = paint.text_width(MESSAGE, SMALL_TEXT);
-    paint.text((area.left + area.right - width) / 2,
-               (area.top + area.bottom) / 2, MESSAGE, SMALL_TEXT, colors.dim);
+    paint.centered_text(area, "NO PREVIEW YET", SMALL_TEXT, DIM_TEXT,
+                        paint.regular());
   }
 }
 
@@ -624,53 +719,39 @@ std::string_view empty_list_text(const view_state &state) {
 
 void draw_card(const painter &paint, const rectangle &area,
                const installed_item &item, const preview &image,
-               const bool focused) {
+               const control &state) {
   const palette &colors = paint.colors();
-  const float divider = area.left + PREVIEW_AREA.x;
-  paint.fill(area, with_alpha(colors.background, 200));
-  draw_preview(
-      paint,
-      {area.left + 1, area.top + 1, divider, area.top + 1 + PREVIEW_AREA.y - 1},
-      image);
-  const rectangle tag{area.left + 6, area.top + 6, area.left + 36,
-                      area.top + 19};
-  const std::string_view type = item.is_map ? "MAP" : "MOD";
-  // The dark edge keeps it readable on a bright picture
-  paint.fill({tag.left - 1, tag.top - 1, tag.right + 1, tag.bottom + 1},
-             colors.background);
-  paint.fill(tag, colors.main);
-  paint.text(
-      (tag.left + tag.right - paint.text_width(type, SMALL_TEXT, true)) / 2,
-      (tag.top + tag.bottom) / 2, type, SMALL_TEXT, colors.background, true);
+  const bool lit = state.focused || state.hovered;
+  const float divider = area.top + PREVIEW_AREA.y;
+  draw_preview(paint, {area.left, area.top, area.right, divider}, image);
 
-  // Long names continue on the next line, and anything past the third is cut
-  const float left = divider + 11;
-  const float width = area.right - left - 8;
-  const float name_top = area.top + 9;
-  constexpr float NAME_SIZE = NORMAL_TEXT;
-  const float name_height = std::min(
-      paint.text_height(item.name, NAME_SIZE, true, width), NAME_SIZE * 3);
-  const auto clipped = [&](const float top, const float height,
-                           const auto &draw) {
-    paint.list()->PushClipRect(paint.at(left - 3, top - 3),
-                               paint.at(area.right - 4, top + height), true);
-    draw();
-    paint.list()->PopClipRect();
-  };
-  clipped(name_top, name_height, [&] {
-    paint.text(left, name_top, item.name, NAME_SIZE, colors.main, true, width);
-  });
-  const float source_top = name_top + name_height + 6;
-  clipped(source_top, area.bottom - source_top - 4, [&] {
-    paint.text(left, source_top, source_name(item.source), SMALL_TEXT,
-               colors.dim, false, width);
-    paint.text(left, source_top + 16, item.folder, SMALL_TEXT, colors.dim,
-               false, width);
-  });
+  const rectangle tag{area.left, area.top, area.left + 38, area.top + 18};
+  paint.fill(tag, item.is_map ? BACKGROUND : colors.main);
+  paint.centered_text(tag, item.is_map ? "MAP" : "MOD", SMALL_TEXT,
+                      item.is_map ? TEXT : BACKGROUND, paint.bold());
 
-  paint.outline(area,
-                focused ? colors.highlight : with_alpha(colors.border, 200));
-  if (focused) {
+  const rectangle strip{area.left, divider, area.right, area.bottom};
+  paint.fill(strip, with_alpha(PLATE, 245));
+  if (lit) {
+    paint.fade(strip, with_alpha(colors.main, 130),
+               with_alpha(colors.main, 30));
+  }
+  paint.top_line(strip, lit ? colors.main : LINE);
+
+  constexpr float PADDING = 10;
+  const float left = area.left + PADDING;
+  const float width = area.right - area.left - (2 * PADDING);
+  paint.fitted_text(left, divider + 15, item.name, NORMAL_TEXT, TEXT,
+                    paint.bold(), width);
+  const std::string origin =
+      std::string{source_name(item.source)} + "  /  " + item.folder;
+  paint.fitted_text(left, divider + 33, origin, TINY_TEXT,
+                    lit ? SOFT_TEXT : DIM_TEXT, paint.regular(), width);
+
+  // Inside the card, because the list cuts off what is around it
+  paint.outline(area, lit ? colors.main : with_alpha(LINE, 220));
+  if (state.focused) {
+    paint.outline(area, colors.highlight);
     paint.outline(
         {area.left + 2, area.top + 2, area.right - 2, area.bottom - 2},
         colors.highlight);
@@ -678,7 +759,8 @@ void draw_card(const painter &paint, const rectangle &area,
 }
 
 void draw_cards(painter paint, view_state &state,
-                const std::function<preview(size_t)> &get_preview) {
+                const std::function<preview(size_t)> &get_preview,
+                help_line &help) {
   paint.set_list(ImGui::GetWindowDrawList());
   const float scale = paint.scale();
   const float origin = ImGui::GetCursorScreenPos().y / scale;
@@ -687,9 +769,10 @@ void draw_cards(painter paint, view_state &state,
   const size_t rows = (count + CARD_COLUMNS - 1) / CARD_COLUMNS;
   const bool scrolls = (static_cast<float>(rows) * row_height) - CARD_GAP >
                        GRID.bottom - GRID.top;
-  const float card_width = (GRID.right - GRID.left - CARD_GAP -
-                            (scrolls ? SCROLLBAR_WIDTH + 5 : 0)) /
-                           CARD_COLUMNS;
+  const float card_width =
+      (GRID.right - GRID.left - (CARD_GAP * (CARD_COLUMNS - 1)) -
+       (scrolls ? SCROLLBAR_WIDTH + 7 : 0)) /
+      CARD_COLUMNS;
 
   // Tab stops at one card, so nobody has to press it 2000 times to get past
   // the list. The arrow keys move between cards.
@@ -710,7 +793,7 @@ void draw_cards(painter paint, view_state &state,
   clipper.Begin(static_cast<int32_t>(rows), row_height * scale);
   while (clipper.Step()) {
     for (int32_t row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-      const float top = origin + (static_cast<float>(row) * row_height) + 2;
+      const float top = origin + (static_cast<float>(row) * row_height);
       for (size_t column = 0; column < CARD_COLUMNS; ++column) {
         const size_t position =
             (static_cast<size_t>(row) * CARD_COLUMNS) + column;
@@ -731,8 +814,9 @@ void draw_cards(painter paint, view_state &state,
         }
         if (ImGui::IsItemVisible()) {
           const size_t item = state.shown_items[position];
-          draw_card(paint, area, state.items[item], get_preview(item),
-                    card.focused);
+          // The card may have cut the name off, so show all of it here
+          help.offer(card, state.items[item].name);
+          draw_card(paint, area, state.items[item], get_preview(item), card);
         }
       }
     }
@@ -741,11 +825,11 @@ void draw_cards(painter paint, view_state &state,
 }
 
 void draw_library(const painter &paint, view_state &state,
-                  const std::function<preview(size_t)> &get_preview) {
-  const palette &colors = paint.colors();
+                  const std::function<preview(size_t)> &get_preview,
+                  help_line &help) {
   constexpr float TOP = LEFT_COLUMN.top;
   constexpr float BUTTON_HEIGHT = 24;
-  constexpr float BUTTON_GAP = 6;
+  constexpr float BUTTON_GAP = 3;
   draw_heading(paint, GRID.left, TOP + 12, "INSTALLED MAPS AND MODS");
 
   struct filter_button {
@@ -758,7 +842,7 @@ void draw_library(const painter &paint, view_state &state,
     const size_t count =
         filter_items(state.items, filter, state.added_only).size();
     std::string label = name + (" " + std::to_string(count));
-    const float width = std::ceil(paint.text_width(label, NORMAL_TEXT)) + 20;
+    const float width = choice_width(paint, label);
     return filter_button{filter, name, std::move(label), width};
   };
   const std::array buttons{make_button(item_filter::all, "ALL"),
@@ -774,12 +858,10 @@ void draw_library(const painter &paint, view_state &state,
   // Fixed, so it stays under the mouse when the counts change. Leaves room for
   // counts of four digits.
   constexpr float ADDED_RIGHT = 760;
-  const float added_width =
-      std::ceil(paint.text_width(ADDED_LABEL, NORMAL_TEXT)) + 20;
-  if (draw_choice(
-          paint, "added",
-          {ADDED_RIGHT - added_width, TOP, ADDED_RIGHT, TOP + BUTTON_HEIGHT},
-          ADDED_LABEL, state.added_only)) {
+  if (draw_choice(paint, "added",
+                  {ADDED_RIGHT - choice_width(paint, ADDED_LABEL), TOP,
+                   ADDED_RIGHT, TOP + BUTTON_HEIGHT},
+                  ADDED_LABEL, state.added_only)) {
     state.added_only = !state.added_only;
     filter_changed = true;
   }
@@ -810,25 +892,73 @@ void draw_library(const painter &paint, view_state &state,
       ImGui::SetScrollY(0);
     }
     if (!state.shown_items.empty()) {
-      draw_cards(paint, state, get_preview);
+      draw_cards(paint, state, get_preview, help);
     }
   }
   ImGui::EndChild();
   if (state.shown_items.empty()) {
     paint.text(GRID.left, GRID.top + 14, empty_list_text(state), NORMAL_TEXT,
-               colors.dim);
+               DIM_TEXT, paint.regular());
   }
 }
 
 // Footer
 
+// Which key does what, each key in a small box
+void draw_key_hints(const painter &paint, float x, const float y) {
+  constexpr std::pair<std::string_view, std::string_view> HINTS[] = {
+      {"ENTER", "Launch"}, {"ESC", "Exit"},     {"TAB", "Next"},
+      {"ARROWS", "Move"},  {"SPACE", "Change"},
+  };
+  for (const auto &[key, action] : HINTS) {
+    const rectangle box{x, y - 9,
+                        x + 12 + paint.text_width(key, TINY_TEXT, paint.bold()),
+                        y + 9};
+    paint.fill(box, with_alpha(LINE, 200));
+    paint.bottom_line(box, DIM_TEXT);
+    paint.centered_text(box, key, TINY_TEXT, TEXT, paint.bold());
+    paint.text(box.right + 7, y, action, SMALL_TEXT, DIM_TEXT, paint.regular());
+    x = box.right + 27 + paint.text_width(action, SMALL_TEXT, paint.regular());
+  }
+}
+
+void draw_launch_button(const painter &paint, const rectangle &area,
+                        const control &state) {
+  const palette &colors = paint.colors();
+  const float middle = (area.top + area.bottom) / 2;
+  paint.glow(area);
+  paint.cut_plate(area, 10, state.hovered ? colors.highlight : colors.main,
+                  colors.highlight);
+  for (int32_t i = 0; i < 3; ++i) {
+    for (const float start : {area.left + 13, area.right - 40}) {
+      const float x = start + (static_cast<float>(i) * 9);
+      paint.slanted({x, middle - 8, x + 4, middle + 8}, 5,
+                    with_alpha(BACKGROUND, 90));
+    }
+  }
+
+  constexpr std::string_view LABEL = "LAUNCH";
+  constexpr float SIZE = 27;
+  constexpr float SPACING = 3;
+  // No space after the last letter, or the word would sit left of the middle
+  const float width = paint.text_width(LABEL, SIZE, paint.bold()) +
+                      (SPACING * static_cast<float>(LABEL.size() - 1));
+  paint.spaced_text((area.left + area.right - width) / 2, middle, LABEL, SIZE,
+                    BACKGROUND, SPACING);
+  if (state.focused) {
+    paint.cut_plate(
+        {area.left - 4, area.top - 4, area.right + 4, area.bottom + 4}, 12, 0,
+        TEXT);
+  }
+}
+
 void draw_footer(const painter &paint, view_state &state, view_result &result,
                  help_line &help) {
   const palette &colors = paint.colors();
-  constexpr float MIDDLE = 697;
+  constexpr float MIDDLE = 690;
   constexpr float TOP = MIDDLE - 15;
   constexpr float BOTTOM = MIDDLE + 15;
-  paint.double_line(34, 1066, 665, colors.border);
+  paint.fill({34, 662, 1066, 663}, LINE);
 
   const bool keep_open = has_option(state.options, option::keep_launcher);
   if (draw_toggle(
@@ -837,8 +967,8 @@ void draw_footer(const painter &paint, view_state &state, view_result &result,
           "Leaves this window open after the game has started.", help)) {
     set_option(state.options, option::keep_launcher, !keep_open);
   }
-  if (draw_toggle(paint, "effects", {352, TOP, 602, BOTTOM}, "Screen effects",
-                  state.look.effects, "Scanlines, glow and darker edges.",
+  if (draw_toggle(paint, "effects", {352, TOP, 548, BOTTOM}, "Screen effects",
+                  state.look.effects, "Glow, and the strips at the sides.",
                   help)) {
     state.look.effects = !state.look.effects;
     result.look_changed = true;
@@ -852,102 +982,108 @@ void draw_footer(const painter &paint, view_state &state, view_result &result,
       result.look_changed = true;
     }
   };
-  choose(theme::green, "GREEN", {612, TOP, 670, BOTTOM});
-  choose(theme::amber, "AMBER", {676, TOP, 734, BOTTOM});
+  choose(theme::orange, "ORANGE", {558, TOP, 624, BOTTOM});
+  choose(theme::green, "GREEN", {627, TOP, 685, BOTTOM});
+  choose(theme::amber, "AMBER", {688, TOP, 746, BOTTOM});
 
-  constexpr rectangle EXIT_AREA{744, MIDDLE - 20, 829, MIDDLE + 20};
+  constexpr rectangle EXIT_AREA{756, MIDDLE - 21, 830, MIDDLE + 21};
   const control exit = add_control(paint, "exit", EXIT_AREA);
-  if (exit.hovered) {
-    paint.fill(EXIT_AREA, with_alpha(colors.main, 30));
-  }
-  paint.outline(EXIT_AREA, colors.dim);
-  constexpr std::string_view EXIT_LABEL = "EXIT";
-  paint.text((EXIT_AREA.left + EXIT_AREA.right -
-              paint.text_width(EXIT_LABEL, LARGE_TEXT - 1)) /
-                 2,
-             MIDDLE, EXIT_LABEL, LARGE_TEXT - 1, colors.main);
+  paint.cut_plate(EXIT_AREA, 8, with_alpha(exit.hovered ? LINE : PLATE, 240),
+                  exit.hovered ? colors.main : DIM_TEXT);
+  paint.centered_text(EXIT_AREA, "EXIT", 17.5F, TEXT, paint.bold());
   draw_focus(paint, EXIT_AREA, exit);
   result.exit |= exit.pressed;
 
-  constexpr rectangle LAUNCH_AREA{NAME_BOX.left, MIDDLE - 20, 1066,
-                                  MIDDLE + 20};
+  constexpr rectangle LAUNCH_AREA{840, MIDDLE - 21, 1066, MIDDLE + 21};
   const control launch = add_control(paint, "launch", LAUNCH_AREA);
   if (state.first_frame) {
     ImGui::SetItemDefaultFocus();
   }
-  paint.glow(LAUNCH_AREA, colors.main);
-  paint.fill(LAUNCH_AREA, launch.hovered ? colors.highlight : colors.main);
-  constexpr std::string_view LABEL = "LAUNCH";
-  constexpr float LABEL_SIZE = 21;
-  constexpr float LABEL_SPACING = 2;
-  // No space after the last letter, or the word would sit left of the middle
-  const float width =
-      paint.text_width(LABEL, LABEL_SIZE, true, LABEL_SPACING) - LABEL_SPACING;
-  paint.spaced_text((LAUNCH_AREA.left + LAUNCH_AREA.right - width) / 2, MIDDLE,
-                    LABEL, LABEL_SIZE, colors.background, LABEL_SPACING, true);
-  draw_focus(paint, LAUNCH_AREA, launch);
+  draw_launch_button(paint, LAUNCH_AREA, launch);
   result.launch |= launch.pressed;
 
+  constexpr float HELP = 733;
   if (help.text.empty()) {
-    help.text = "Enter: launch   Esc: exit   Tab, arrows: move   Space: change";
+    draw_key_hints(paint, 34, HELP);
+  } else {
+    paint.slanted({34, HELP - 6, 38, HELP + 6}, 3, colors.main);
+    paint.fitted_text(47, HELP, help.text, NORMAL_TEXT, TEXT, paint.regular(),
+                      1000);
   }
-  paint.text(34, 733, help.text, SMALL_TEXT, colors.dim);
 }
 
-// Background and effects
+// Background. Nothing here changes over time, so it can't flicker.
+
+void draw_honeycomb(const painter &paint) {
+  constexpr float RADIUS = 13;
+  constexpr float COLUMN = RADIUS * 1.7320508F;
+  constexpr float ROW = RADIUS * 1.5F;
+  // Fades out to both sides
+  constexpr float MIDDLE = 730;
+  constexpr float REACH = 260;
+  const float scale = paint.scale();
+  for (int32_t row = 0; row < 7; ++row) {
+    for (int32_t column = 0; column < 24; ++column) {
+      const float x = MIDDLE - REACH + (row % 2 == 0 ? 0 : COLUMN / 2) +
+                      (static_cast<float>(column) * COLUMN);
+      const float strength = 1 - (std::abs(x - MIDDLE) / REACH);
+      if (strength <= 0) {
+        continue;
+      }
+      const float y = 4 + (static_cast<float>(row) * ROW);
+      for (int32_t corner = 0; corner < 6; ++corner) {
+        const float angle = (static_cast<float>(corner) + 0.5F) *
+                            (std::numbers::pi_v<float> / 3);
+        paint.list()->PathLineTo({(x + (RADIUS * std::cos(angle))) * scale,
+                                  (y + (RADIUS * std::sin(angle))) * scale});
+      }
+      paint.list()->PathStroke(
+          IM_COL32(0xFF, 0xFF, 0xFF, static_cast<int32_t>(strength * 20)),
+          ImDrawFlags_Closed, paint.line());
+    }
+  }
+}
 
 void draw_background(const painter &paint) {
-  const palette &colors = paint.colors();
-  constexpr rectangle SCREEN{0, 0, WINDOW_WIDTH, WINDOW_HEIGHT};
-  paint.fill(SCREEN, colors.background);
-  constexpr float MIDDLE_X = WINDOW_WIDTH / 2.0F;
-  constexpr float MIDDLE_Y = WINDOW_HEIGHT / 2.0F;
-  const ImU32 center = colors.background_center;
-  const ImU32 edge = colors.background;
+  constexpr float WIDTH = WINDOW_WIDTH;
+  constexpr float HEIGHT = WINDOW_HEIGHT;
+  constexpr float MIDDLE_X = WIDTH / 2;
+  constexpr float MIDDLE_Y = HEIGHT / 2;
+  paint.fill({0, 0, WIDTH, HEIGHT}, BACKGROUND);
   const auto quarter = [&](const ImVec2 start, const ImVec2 end,
                            const std::array<ImU32, 4> &corners) {
     paint.list()->AddRectFilledMultiColor(start, end, corners[0], corners[1],
                                           corners[2], corners[3]);
   };
-  // Lighter in the middle, darker towards the corners
+  // Lighter in the middle and up to the top edge, darker everywhere else
+  constexpr ImU32 LIGHT = BACKGROUND_CENTER;
+  constexpr ImU32 DARK = BACKGROUND;
   quarter(paint.at(0, 0), paint.at(MIDDLE_X, MIDDLE_Y),
-          {edge, edge, center, edge});
-  quarter(paint.at(MIDDLE_X, 0), paint.at(WINDOW_WIDTH, MIDDLE_Y),
-          {edge, edge, edge, center});
-  quarter(paint.at(0, MIDDLE_Y), paint.at(MIDDLE_X, WINDOW_HEIGHT),
-          {edge, center, edge, edge});
-  quarter(paint.at(MIDDLE_X, MIDDLE_Y), paint.at(WINDOW_WIDTH, WINDOW_HEIGHT),
-          {center, edge, edge, edge});
+          {DARK, LIGHT, LIGHT, DARK});
+  quarter(paint.at(MIDDLE_X, 0), paint.at(WIDTH, MIDDLE_Y),
+          {LIGHT, DARK, DARK, LIGHT});
+  quarter(paint.at(0, MIDDLE_Y), paint.at(MIDDLE_X, HEIGHT),
+          {DARK, LIGHT, DARK, DARK});
+  quarter(paint.at(MIDDLE_X, MIDDLE_Y), paint.at(WIDTH, HEIGHT),
+          {LIGHT, DARK, DARK, DARK});
 
-  paint.list()->AddRect(paint.at(10.5F, 10.5F), paint.at(1089.5F, 749.5F),
-                        with_alpha(colors.border, 110), 30 * paint.scale(), 0,
-                        1.5F * paint.scale());
-}
-
-// On top of everything: dark lines like on a CRT, and darker edges. Nothing
-// here changes over time, so it can't flicker.
-void draw_effects(painter paint) {
-  paint.set_list(ImGui::GetForegroundDrawList());
-  const ImVec2 size = paint.at(WINDOW_WIDTH, WINDOW_HEIGHT);
-  const float step = std::max(2.0F, std::round(3 * paint.scale()));
-  const float thickness = std::max(1.0F, std::floor(step / 3));
-  for (float y = 0; y < size.y; y += step) {
-    paint.list()->AddRectFilled({0, y}, {size.x, y + thickness},
-                                IM_COL32(0, 0, 0, 60));
+  draw_honeycomb(paint);
+  paint.molten({{668, 0}, {668, 34}, {690, 66}, {690, 138}}, 0.85F);
+  paint.molten({{684, 0}, {684, 30}, {706, 62}, {706, 138}}, 0.5F);
+  if (paint.effects()) {
+    // In the margins, where there is nothing to read
+    paint.molten(
+        {{13, 0}, {13, 210}, {19, 235}, {19, 520}, {9, 560}, {9, HEIGHT}},
+        0.8F);
+    paint.molten({{WIDTH - 13, 0},
+                  {WIDTH - 13, 210},
+                  {WIDTH - 19, 235},
+                  {WIDTH - 19, 520},
+                  {WIDTH - 9, 560},
+                  {WIDTH - 9, HEIGHT}},
+                 0.8F);
   }
-
-  constexpr ImU32 DARK = IM_COL32(0, 0, 0, 90);
-  constexpr ImU32 CLEAR = IM_COL32(0, 0, 0, 0);
-  const ImVec2 edge = paint.at(120, 90);
-  ImDrawList *list = paint.list();
-  list->AddRectFilledMultiColor({0, 0}, {edge.x, size.y}, DARK, CLEAR, CLEAR,
-                                DARK);
-  list->AddRectFilledMultiColor({size.x - edge.x, 0}, size, CLEAR, DARK, DARK,
-                                CLEAR);
-  list->AddRectFilledMultiColor({0, 0}, {size.x, edge.y}, DARK, DARK, CLEAR,
-                                CLEAR);
-  list->AddRectFilledMultiColor({0, size.y - edge.y}, size, CLEAR, CLEAR, DARK,
-                                DARK);
+  paint.outline({0, 0, WIDTH, HEIGHT}, LINE);
 }
 } // namespace
 
@@ -982,26 +1118,21 @@ view_result draw_view(view_state &state, const fonts &fonts, const float scale,
                    ImGuiWindowFlags_NoBringToFrontOnFocus);
   {
     const painter paint(fonts, scale, look);
-    const palette &colors = paint.colors();
     ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, 0);
-    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, colors.border);
-    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, colors.dim);
-    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, colors.main);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, LINE);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, DIM_TEXT);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, paint.colors().main);
 
     // The order here is the order of the Tab key
     draw_background(paint);
     draw_header(paint, state.version);
-    draw_name_box(paint, state, fonts);
-    paint.double_line(34, 1066, 148, colors.border);
+    draw_name_box(paint, state);
     help_line help;
     draw_option_groups(paint, state, help);
-    draw_library(paint, state, get_preview);
+    draw_library(paint, state, get_preview, help);
     draw_footer(paint, state, result, help);
     draw_title_buttons(paint, result);
     result.launch |= ImGui::IsKeyPressed(LAUNCH_KEY, false);
-    if (look.effects) {
-      draw_effects(paint);
-    }
     ImGui::PopStyleColor(4);
   }
   ImGui::End();

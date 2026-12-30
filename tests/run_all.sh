@@ -9,6 +9,7 @@ commands="$(
   # The tests started by a .sh file have no compiler command of their own
   grep -hE '^// (clang\+\+|g\+\+) .*tests/' tests/*_test.cpp | sed 's|^// ||'
   grep -hE '^-- lua5\.1 tests/' tests/*_test.lua | sed 's|^-- ||'
+  echo 'sh tests/launcher_fonts_test.sh'
   echo 'sh tests/password_gate_test.sh'
   echo 'sh tests/trust_test.sh'
   echo 'python3 -m unittest tests/test_share_content.py'

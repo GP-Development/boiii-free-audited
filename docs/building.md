@@ -124,6 +124,7 @@ file. Among them are:
 - `tests/lan_address_test.cpp`: which addresses count as local
 - `tests/trust_test.sh`: the hash that decides whether a mod is trusted
 - `tests/password_gate_test.sh`: the network password
+- `tests/launcher_fonts_test.sh`: the launcher's fonts are the reviewed ones
 
 ## Pinned tools
 

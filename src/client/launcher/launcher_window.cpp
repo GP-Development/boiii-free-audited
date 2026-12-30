@@ -29,8 +29,6 @@ constexpr const wchar_t *WINDOW_CLASS = L"BOIII Launcher";
 // ImGui needs a few frames to settle after input
 constexpr int32_t FRAMES_AFTER_INPUT = 3;
 
-constexpr float CORNER_SIZE = 30;
-
 // The members of the classes below are released in reverse order, also when
 // something throws. That is what keeps the order right: textures before the
 // device, ImGui before the window, COM last.
@@ -239,6 +237,32 @@ struct renderer {
   imgui_renderer imgui;
 };
 
+// The fonts are inside this program, so no file on the disk decides how the
+// launcher looks. Windows' own font only fills in letters they don't have, for
+// example Cyrillic ones in the name of a map.
+ImFont *load_font(const int32_t resource, const std::filesystem::path &backup) {
+  ImFontAtlas *const atlas = ImGui::GetIO().Fonts;
+  const std::string data = utils::nt::load_resource(resource);
+  if (data.empty()) {
+    return atlas->AddFontDefaultVector();
+  }
+  // The atlas keeps reading from this copy and releases it
+  void *const copy = IM_ALLOC(data.size());
+  std::ranges::copy(data, static_cast<char *>(copy));
+  ImFont *const font =
+      atlas->AddFontFromMemoryTTF(copy, static_cast<int32_t>(data.size()));
+
+  std::error_code error;
+  if (std::filesystem::is_regular_file(backup, error)) {
+    ImFontConfig config;
+    config.MergeMode = true;
+    // Its lines are lower for the same letter size, and ImGui matches lines
+    config.ExtraSizeScale = 0.85F;
+    atlas->AddFontFromFileTTF(to_utf8(backup).c_str(), 0, &config);
+  }
+  return font;
+}
+
 fonts load_fonts() {
   std::filesystem::path folder;
   PWSTR path = nullptr;
@@ -249,25 +273,12 @@ fonts load_fonts() {
   }
   CoTaskMemFree(path);
 
-  ImFontAtlas *const atlas = ImGui::GetIO().Fonts;
-  const auto load = [&](const wchar_t *name) -> ImFont * {
-    std::error_code error;
-    const std::filesystem::path file = folder / name;
-    if (folder.empty() || !std::filesystem::is_regular_file(file, error)) {
-      return nullptr;
-    }
-    return atlas->AddFontFromFileTTF(to_utf8(file).c_str());
+  const auto backup = [&folder](const wchar_t *name) {
+    return folder.empty() ? folder : folder / name;
   };
-  fonts result;
-  result.regular = load(L"consola.ttf");
-  if (result.regular == nullptr) {
-    result.regular = atlas->AddFontDefaultVector();
-  }
-  result.bold = load(L"consolab.ttf");
-  if (result.bold == nullptr) {
-    result.bold = result.regular;
-  }
-  return result;
+  return {load_font(FONT_REGULAR, backup(L"segoeui.ttf")),
+          load_font(FONT_BOLD, backup(L"segoeuib.ttf")),
+          load_font(FONT_TITLE, {})};
 }
 
 class launcher_window {
@@ -278,6 +289,7 @@ public:
                 window_procedure),
         imgui_(window_.get()), fonts_(load_fonts()),
         previews_(game::get_appdata_path() / "cache") {
+    square_corners();
     // From here on the window's messages reach this object
     SetWindowLongPtrW(window_.get(), GWLP_USERDATA,
                       reinterpret_cast<LONG_PTR>(this));
@@ -373,25 +385,17 @@ private:
     }
     SetWindowPos(window_.get(), nullptr, target.x, target.y, size.width,
                  size.height, SWP_NOZORDER | SWP_NOACTIVATE);
-    round_corners(size);
     // The textures were scaled for the old size
     previews_.clear();
     request_frames();
   }
 
-  void round_corners(const window_size &size) const {
-    // Windows 11 rounds them itself. Before that, cut them off.
-    const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUND;
-    if (FAILED(DwmSetWindowAttribute(window_.get(),
-                                     DWMWA_WINDOW_CORNER_PREFERENCE,
-                                     &preference, sizeof(preference)))) {
-      const auto corner = static_cast<int32_t>(CORNER_SIZE * size.scale);
-      // The window owns the region from here on
-      SetWindowRgn(window_.get(),
-                   CreateRoundRectRgn(0, 0, size.width + 1, size.height + 1,
-                                      corner, corner),
-                   TRUE);
-    }
+  // Windows 11 rounds them unless told otherwise. Before that they are square
+  // and this call fails, which is fine.
+  void square_corners() const {
+    const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_DONOTROUND;
+    DwmSetWindowAttribute(window_.get(), DWMWA_WINDOW_CORNER_PREFERENCE,
+                          &preference, sizeof(preference));
   }
 
   void draw() {
