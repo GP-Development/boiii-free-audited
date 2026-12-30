@@ -114,6 +114,7 @@ the file:
   the tweaks menu
 - `tests/session_overrides_test.cpp`: launch options don't replace saved
   settings
+- `tests/safe_path_test.cpp`: file paths from scripts can't reach other PCs
 
 ## Pinned tools
 

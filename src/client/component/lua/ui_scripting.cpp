@@ -28,6 +28,7 @@
 #include <utils/flags.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
+#include <utils/safe_path.hpp>
 #include <utils/string.hpp>
 
 #include <frozen/string.h>
@@ -1823,7 +1824,10 @@ void *CL_KeyEvent_CustomKeymap() {
 // or watch files elsewhere on the disk
 bool is_in_script_folder(const std::filesystem::path &file) {
   // Even looking at a network path sends Windows credentials to its server
-  if (file.native().starts_with(L"\\\\") || file.native().starts_with(L"//")) {
+  if (!utils::safe_path::is_local(file.native())) {
+    game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
+                          game::consoleLabel_e::DEFAULT,
+                          "^1This path is not allowed\n");
     return false;
   }
 
