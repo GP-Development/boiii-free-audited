@@ -66,7 +66,9 @@ option. Use `boiii-client.exe` to join games: see
 [Client Version](#client-version).
 
 This build has no updater and does not download its own files. To update, build
-the version you want and install its `data` folder with it.
+the version you want and install its `data` folder with it. Update every PC that
+plays together: a host refuses players whose version signs in differently, with
+the message "Bad signature".
 
 **Quick Links:**
 
