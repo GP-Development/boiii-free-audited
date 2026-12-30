@@ -17,6 +17,9 @@
 #include "toast.hpp"
 #include "workshop/workshop.hpp"
 
+#include <utils/challenge_table.hpp>
+#include <utils/concurrency.hpp>
+#include <utils/cryptography.hpp>
 #include <utils/follow_gate.hpp>
 #include <utils/hook.hpp>
 #include <utils/peer_table.hpp>
@@ -93,17 +96,62 @@ std::string peer_key(const game::net::XNADDR &address) {
                      sizeof(game::net::XNADDR));
 }
 
-void add_peer(const game::net::XNADDR &address,
+bool add_peer(const game::net::XNADDR &address,
               const game::net::netadr_t &endpoint) {
-  {
-    std::scoped_lock lock(peers_mutex);
-    if (!lobby_peers.add(peer_key(address), endpoint)) {
-      printf("Too many lobby peers, ignoring %s\n",
-             network::address_to_string(endpoint).c_str());
-      return;
-    }
+  std::scoped_lock lock(peers_mutex);
+  if (!lobby_peers.add(peer_key(address), endpoint)) {
+    printf("Too many lobby peers, ignoring %s\n",
+           network::address_to_string(endpoint).c_str());
+    return false;
   }
-  profile_infos::distribute_profile_infos_to_user(endpoint);
+  return true;
+}
+
+// The sender address of a packet can be faked, and all profiles together are
+// far bigger than the request. So they are only sent once the PC at that
+// address has sent back a random number, which shows that it did ask
+constexpr size_t CONFIRMATION_SIZE = 16;
+using confirmations_t =
+    utils::challenge_table<game::net::netadr_t, CONFIRMATION_SIZE, 256>;
+utils::concurrency::container<confirmations_t> confirmations;
+
+// Host -> joiner
+void request_confirmation(const game::net::netadr_t &joiner) {
+  const confirmations_t::challenge expected =
+      confirmations.access<confirmations_t::challenge>(
+          [&](confirmations_t &table) {
+            return table.issue(joiner, confirmations_t::clock::now(),
+                               utils::cryptography::random::get_data);
+          });
+  network::send(joiner, "lobbyConfirm",
+                to_hex(expected.data(), expected.size()));
+}
+
+// Joiner <- host
+void receive_confirmation_request(const game::net::netadr_t &sender,
+                                  const network::data_view &data,
+                                  game::LocalClientNum_t) {
+  if (data.size() == CONFIRMATION_SIZE * 2 &&
+      network::are_addresses_equal(sender, lobby_joining.host)) {
+    network::send(sender, "lobbyConfirmed", payload_string(data));
+  }
+}
+
+// Host <- joiner
+void receive_confirmation(const game::net::netadr_t &sender,
+                          const network::data_view &data,
+                          game::LocalClientNum_t) {
+  const bool confirmed =
+      confirmations.access<bool>([&](confirmations_t &table) {
+        const std::optional<confirmations_t::challenge> expected =
+            table.find(sender, confirmations_t::clock::now());
+        return expected && payload_string(data) ==
+                               to_hex(expected->data(), expected->size());
+      });
+  if (confirmed && is_lobby_peer(sender) &&
+      network_password::may_join(sender)) {
+    profile_infos::distribute_profile_infos_to_user(sender);
+  }
 }
 
 std::optional<game::net::netadr_t> find_peer(const game::net::XNADDR &address) {
@@ -364,7 +412,10 @@ void join_lobby(const game::net::netadr_t &host,
     return;
   }
 
-  add_peer(info.serializedAdr.addrBuff, host);
+  // We chose this host, so it doesn't have to confirm anything
+  if (add_peer(info.serializedAdr.addrBuff, host)) {
+    profile_infos::distribute_profile_infos_to_user(host);
+  }
   using game::lobby::LobbyType;
   if (!game::lobby::join::LobbyJoin_Begin(
           0,
@@ -449,7 +500,9 @@ void receive_lobby_join(const game::net::netadr_t &sender,
   if (!host || !from_hex(parts[1], peer.addrBuff, sizeof(peer.addrBuff)))
     return;
 
-  add_peer(peer, sender);
+  if (add_peer(peer, sender)) {
+    request_confirmation(sender);
+  }
   const std::string mod = workshop::get_mod_publisher_id();
   const game::ugc::UGCItem &active_usermap = *game::ugc::active_usermap;
   const bool on_usermap = mod == "usermaps" && active_usermap.publisherId[0];
@@ -723,6 +776,7 @@ public:
     dw_get_connection_status_hook.create(game::dw::dwGetConnectionStatus.get(),
                                          dw_get_connection_status_stub);
     network::on("lobbyJoin", receive_lobby_join);
+    network::on("lobbyConfirmed", receive_confirmation);
 
     if (game::is_server()) {
       return;
@@ -738,6 +792,7 @@ public:
         scheduler::pipeline::main);
 
     network::on("lobbyHost", receive_lobby_host);
+    network::on("lobbyConfirm", receive_confirmation_request);
     network::on("lobbyGame", receive_lobby_game);
     network::on("lobbyFollow", receive_lobby_follow);
 
