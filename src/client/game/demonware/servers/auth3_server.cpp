@@ -48,6 +48,10 @@ void auth3_server::handle(const std::string &packet) {
 
   rapidjson::Document j;
   j.Parse(packet.data(), packet.size());
+  if (j.HasParseError() || !j.IsObject()) {
+    printf("[DW]: [auth]: the request is not valid JSON\n");
+    return;
+  }
 
   if (j.HasMember("title_id") && j["title_id"].IsString()) {
     title_id = std::stoul(j["title_id"].GetString());
@@ -66,7 +70,8 @@ void auth3_server::handle(const std::string &packet) {
     auto &ed = j["extra_data"];
     extra_data.Parse(ed.GetString(), ed.GetStringLength());
 
-    if (extra_data.HasMember("token") && extra_data["token"].IsString()) {
+    if (!extra_data.HasParseError() && extra_data.IsObject() &&
+        extra_data.HasMember("token") && extra_data["token"].IsString()) {
       auto &token_field = extra_data["token"];
       std::string token_b64(token_field.GetString(),
                             token_field.GetStringLength());
@@ -74,8 +79,16 @@ void auth3_server::handle(const std::string &packet) {
     }
   }
 
+  // Name and key at fixed places
+  constexpr size_t MIN_TOKEN_SIZE = 56;
+  if (token.size() < MIN_TOKEN_SIZE) {
+    printf("[DW]: [auth]: the request has no usable token\n");
+    return;
+  }
+
 #ifndef NDEBUG
-  printf("[DW]: [auth]: authenticating user %s\n", token.data() + 64);
+  printf("[DW]: [auth]: authenticating user %s\n",
+         token.size() > 64 ? token.c_str() + 64 : "");
 #endif
 
   std::string auth_key(token.data() + 32, 24);

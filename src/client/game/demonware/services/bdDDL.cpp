@@ -13,7 +13,7 @@ void bdDDL::verifyDDLFiles(service_server *server, byte_buffer *buffer) const {
 
   auto reply = server->create_reply(this->task_id());
 
-  for (uint32_t i = 0; i < count; i++) {
+  for (uint32_t i = 0; i < count && buffer->has_more_data(); i++) {
     auto checksum = std::make_unique<bdDDLChecksumResult>();
     checksum->deserialize(buffer);
     checksum->checksum_matched = true;

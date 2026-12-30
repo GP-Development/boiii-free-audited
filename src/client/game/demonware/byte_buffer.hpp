@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
+
 namespace demonware {
 class byte_buffer final {
 public:
@@ -19,7 +22,6 @@ public:
   bool read_int64(int64_t *output);
   bool read_uint64(uint64_t *output);
   bool read_float(float *output);
-  bool read_string(char **output);
   bool read_string(char *output, int length);
   bool read_string(std::string *output);
   bool read_blob(char **output, int *length);
@@ -66,5 +68,8 @@ private:
   std::string buffer_;
   size_t current_byte_ = 0;
   bool use_data_types_ = true;
+
+  bool read_typed(char type, int bytes, void *output);
+  std::optional<std::string_view> read_text();
 };
 } // namespace demonware
