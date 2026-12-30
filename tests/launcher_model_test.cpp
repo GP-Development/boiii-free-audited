@@ -229,8 +229,8 @@ void test_appearance() {
                      const bool effects) {
     return value.colors == colors && value.effects == effects;
   };
-  assert(is(parse_appearance({}, {}), theme::green, true));
-  for (const theme colors : {theme::green, theme::amber}) {
+  assert(is(parse_appearance({}, {}), theme::orange, true));
+  for (const theme colors : {theme::orange, theme::green, theme::amber}) {
     for (const bool effects : {true, false}) {
       assert(is(parse_appearance(std::string{theme_name(colors)},
                                  std::string{effects_name(effects)}),
@@ -241,6 +241,9 @@ void test_appearance() {
   assert(is(
       stored_appearance(R"({"launcherTheme":"amber","launcherEffects":"off"})"),
       theme::amber, false));
+  // Saved before orange existed, so it was chosen and stays
+  assert(is(stored_appearance(R"({"launcherTheme":"green"})"), theme::green,
+            true));
   // Unknown values and wrong types give the defaults
   for (const char *json :
        {"{}", "[]", "null", "5", R"(["launcherTheme","amber"])",
@@ -251,7 +254,7 @@ void test_appearance() {
         R"({"launcherTheme":true,"launcherEffects":false})",
         R"({"launcherTheme":null,"launcherEffects":null})",
         R"({"launcherTheme":["amber"],"launcherEffects":{"off":"off"}})"}) {
-    assert(is(stored_appearance(json), theme::green, true));
+    assert(is(stored_appearance(json), theme::orange, true));
   }
   // One bad value doesn't affect the other
   assert(is(

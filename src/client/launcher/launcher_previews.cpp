@@ -65,14 +65,15 @@ read_plain_file(const std::filesystem::path &path) {
   return data;
 }
 
-struct grey_image {
+// Four bytes per pixel: red, green, blue and an unused one
+struct decoded_image {
   image_size size;
   std::vector<BYTE> pixels;
 };
 
-std::optional<grey_image> decode_png(IWICImagingFactory *factory,
-                                     std::vector<BYTE> &data,
-                                     const image_size area) {
+std::optional<decoded_image> decode_png(IWICImagingFactory *factory,
+                                        std::vector<BYTE> &data,
+                                        const image_size area) {
   ComPtr<IWICStream> stream;
   if (FAILED(factory->CreateStream(&stream)) ||
       FAILED(stream->InitializeFromMemory(data.data(),
@@ -101,7 +102,7 @@ std::optional<grey_image> decode_png(IWICImagingFactory *factory,
     return std::nullopt;
   }
 
-  grey_image result;
+  decoded_image result;
   result.size = scale_to_cover({width, height}, area);
 
   // Premultiplied, so transparent parts turn dark
@@ -126,13 +127,10 @@ std::optional<grey_image> decode_png(IWICImagingFactory *factory,
     return std::nullopt;
   }
 
-  // Grey, so that drawing can give it any theme's color
+  // Windows puts blue first, the texture red
   for (size_t i = 0; i < result.pixels.size(); i += BYTES_PER_PIXEL) {
-    BYTE *const pixel = &result.pixels[i];
-    const auto grey = static_cast<BYTE>(
-        ((pixel[2] * 54) + (pixel[1] * 183) + (pixel[0] * 19)) / 256);
-    pixel[0] = pixel[1] = pixel[2] = grey;
-    pixel[3] = 0xFF;
+    std::swap(result.pixels[i], result.pixels[i + 2]);
+    result.pixels[i + 3] = 0xFF;
   }
   return result;
 }
@@ -193,7 +191,7 @@ preview_loader::load(ID3D11Device *device, const wanted_preview &wanted,
   if (!data) {
     return std::nullopt;
   }
-  const std::optional<grey_image> image =
+  const std::optional<decoded_image> image =
       decode_png(factory_.Get(), *data, area);
   if (!image) {
     return std::nullopt;

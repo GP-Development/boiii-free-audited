@@ -13,6 +13,8 @@ namespace launcher {
 struct fonts {
   ImFont *regular = nullptr;
   ImFont *bold = nullptr;
+  // Only for the name of the game at the top
+  ImFont *title = nullptr;
 };
 
 enum class preview_state : uint8_t { missing, loading, ready };
@@ -61,7 +63,7 @@ struct view_result {
 constexpr ImGuiKey LAUNCH_KEY = ImGuiKey_F24;
 
 // Size of a card's preview, in pixels at 100% display scaling
-constexpr ImVec2 PREVIEW_AREA{172, 107};
+constexpr ImVec2 PREVIEW_AREA{232, 103};
 
 // Draws one frame, between ImGui::NewFrame and ImGui::Render. `get_preview` is
 // only called for cards that are visible.

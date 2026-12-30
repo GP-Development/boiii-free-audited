@@ -156,8 +156,8 @@ Purchase and download from
 
 ## Launcher
 
-`boiii.exe` opens the launcher, a window styled like an old monochrome monitor.
-It has no web page, opens no links and downloads nothing. You can:
+`boiii.exe` opens the launcher, a window styled like the menus of the game. It
+has no web page, opens no links and downloads nothing. You can:
 
 - Set your player name.
 - Switch launch options on or off. The line at the bottom explains the one you
@@ -167,14 +167,14 @@ It has no web page, opens no links and downloads nothing. You can:
 - See which maps and mods are installed, including the maps of the game and its
   DLC. **ADDED ONLY** hides those and shows only what you added. Load them from
   the game's menu.
-- Choose green or amber, and turn the screen effects off.
+- Choose orange, green or amber, and turn the screen effects off.
 
 The pictures are copies that the game saved in `%LOCALAPPDATA%\boiii\cache`, in
 `previews_steam`, `previews_mods` and `previews_usermaps`. Each is named after
 the item's folder, not after the ID that its author wrote in `workshop.json`, so
 no item can replace another's picture. Older versions used `mod_previews`, which
 you can delete. The launcher never opens a picture that came with a map or mod,
-so a new one shows `[ NO SIGNAL ]` until the game has started once with it
+so a new one shows `NO PREVIEW YET` until the game has started once with it
 installed. If the launcher is still open then, switch back to it and it looks
 again. For its own maps, the game saves its preview pictures in
 `cache\official_previews` the first time it reaches the main menu without a mod
@@ -565,6 +565,8 @@ project it comes from. Some internal names still say `ezz`, on purpose: see
 - [Likeicareaboutit](https://github.com/Likeicareaboutit) - Original Steam
   Workshop Downloader (no longer included)
 - [framilano](https://github.com/framilano) - BO3 Server Installer
+- [Omnibus-Type](https://github.com/Omnibus-Type/Saira) - Saira, the launcher's
+  font ([licence and origin](src/client/resources/fonts/README.md))
 
 ---
 

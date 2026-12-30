@@ -11,3 +11,7 @@
 #define DW_QOSCONFIG 306
 
 #define TLS_DLL 307
+
+#define FONT_REGULAR 308
+#define FONT_BOLD 309
+#define FONT_TITLE 310
