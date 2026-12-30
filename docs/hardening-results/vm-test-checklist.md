@@ -84,6 +84,13 @@ means a crash at startup.
       `require` loaders. Their addresses are not verified.
 - [ ] With another version of the game's exe, it stops with a message about
       verifying the game files. Use a copy of the game folder for this.
+- [ ] After the first start, change one byte in the middle of a copy of
+      `BlackOps3.exe` and start that copy's folder. It stops with a message that
+      the file has changed. With the original file it starts again.
+- [ ] Note every `The game can use ... which has no check of its own` line in
+      the console. Sound, video, controllers and the text overlay still work:
+      Windows DLLs now only load from Windows' own folder.
+- [ ] Clicking a link in the menus shows its address and opens no browser.
 - [ ] After starting the game from the launcher without changing an option, a
       question in the game's overlay still appears and its buttons work, for
       example the one in part 4 before B follows A. The launcher and the overlay
@@ -129,6 +136,9 @@ means a crash at startup.
       lookup was refused. That is the block working.
 - [ ] Process Monitor shows writes only in the game folder,
       `%LOCALAPPDATA%\boiii` and the temp folder, and no new program started.
+- [ ] With Steam running, no Steam overlay appears, and Process Monitor shows
+      that `boiii.exe` loads no `steamclient64.dll` or
+      `gameoverlayrenderer64.dll` by itself.
 - [ ] Give VM A internet access and repeat the first two checks. This matters
       most: only now would forgotten code get an answer. Take the access away
       again afterwards.
@@ -150,6 +160,9 @@ means a crash at startup.
       opened from the Play Local menu. After A sets **Visible on Local Network**
       (`sv_lanDiscoverable`) to disabled, B no longer finds it, but can still
       join by IP address.
+- [ ] Give A a second network adapter in another local network. B can still find
+      and join A through the first one, without `Bad signature`.
+- [ ] B and a third player in A's party see each other's names and emblems.
 - [ ] Repeat the first test with [the firewall rules](../firewall.md) in place.
 
 ## 5. Maps and mods

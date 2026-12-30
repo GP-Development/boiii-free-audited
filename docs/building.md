@@ -103,8 +103,10 @@ How the client version keeps cheats and the console out:
 It is not an anti-cheat. Someone who changes the program can undo all of this,
 and a host can't tell the versions apart, so a host must not rely on it.
 
-These tests need no Windows and no game. How to run each one is at the top of
-the file:
+These tests need no Windows and no game. `sh tests/run_all.sh` runs all of them
+on Linux, and GitHub does so for every push and pull request
+(`.github/workflows/tests.yml`). How to run a single one is at the top of the
+file. Among them are:
 
 - `tests/launcher_model_test.cpp`: the launcher's options, for both versions
 - `tests/flags_test.cpp`: launch options, for both versions
@@ -114,7 +116,14 @@ the file:
   the tweaks menu
 - `tests/session_overrides_test.cpp`: launch options don't replace saved
   settings
-- `tests/safe_path_test.cpp`: file paths from scripts can't reach other PCs
+- `tests/safe_path_test.cpp`: file paths from scripts can't reach other PCs or
+  leave the output folder
+- `tests/script_file_test.cpp`: which files a script may write, and how much
+- `tests/client_dvars_test.cpp`: which settings a host may change on other PCs
+- `tests/known_file_test.cpp`: a changed game exe is noticed
+- `tests/lan_address_test.cpp`: which addresses count as local
+- `tests/trust_test.sh`: the hash that decides whether a mod is trusted
+- `tests/password_gate_test.sh`: the network password
 
 ## Pinned tools
 
