@@ -356,6 +356,9 @@ void supplement_mods_from_disk() {
   uint32_t count = 0;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(mods_dir, ec)) {
+    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
+      break;
+    }
     if (ec || !entry.is_directory(ec)) {
       continue;
     }
@@ -417,11 +420,6 @@ void supplement_usermaps_from_disk() {
 }
 
 void supplement_ugc_from_workshop(game::ZoneType zoneType) {
-  if (game::ugc::usermapsPool.count >=
-      game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
-    return;
-  }
-
   std::error_code ec;
   const std::filesystem::path current_dir = std::filesystem::current_path();
   const std::filesystem::path steamapps =
@@ -454,6 +452,9 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
   uint32_t count = pool->count;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(workshop_path, ec)) {
+    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
+      break;
+    }
     if (ec || !entry.is_directory(ec)) {
       continue;
     }
@@ -513,10 +514,6 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
       ugc_data->publisherIdHash = game::ugc::UGC_Hash(ugc_data->publisherId);
     }
     ++count;
-
-    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
-      break;
-    }
   }
 
   const uint32_t added = count - pool->count;
