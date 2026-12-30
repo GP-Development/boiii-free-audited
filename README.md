@@ -103,6 +103,11 @@ If the data files are missing, or `BlackOps3.exe` is a version this build does
 not support, BOIII says so and stops. For the second case, use **Verify
 integrity of game files** in Steam.
 
+BOIII remembers the SHA-256 hash of `BlackOps3.exe` from the first start and
+stops if the file changes later. After an update or repair by Steam, delete the
+file that the message names. It can't know whether the very first file was the
+original, so run **Verify integrity of game files** once before you start.
+
 > [!TIP]
 >
 > The default Steam installation path is usually:
