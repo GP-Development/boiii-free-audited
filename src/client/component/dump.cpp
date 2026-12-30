@@ -5,6 +5,8 @@
 #include "dump.hpp"
 
 #include "utils/cryptography.hpp"
+#include "utils/printable.hpp"
+#include "utils/safe_path.hpp"
 
 #include "component/exception.hpp"
 
@@ -101,7 +103,12 @@ void dump_requested_assets(const XAssetType type, const char *name,
       std::regex_match(name, extract_pattern())) {
     std::scoped_lock<std::recursive_mutex> lock(dump_lock);
     AssetBytes asset = asset_bytes(type, name, header);
-    if (!asset.buffers.empty()) {
+    // The name comes from the map or mod, so it must not lead out of the folder
+    if (!asset.buffers.empty() && !utils::safe_path::is_inside(asset.name)) {
+      printf("[DB][XAsset][Extraction] Skipping an asset whose name is not a "
+             "plain file name: %s\n",
+             utils::printable::text(asset.name, 256).c_str());
+    } else if (!asset.buffers.empty()) {
       std::string hash{};
       for (const AssetBuffer &buffer : asset.buffers) {
         hash += utils::cryptography::sha256::compute(buffer.span(), true);

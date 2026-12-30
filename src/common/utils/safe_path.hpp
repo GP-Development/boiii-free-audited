@@ -83,6 +83,21 @@ template <typename Char> bool is_local(std::basic_string_view<Char> path) {
          });
 }
 
+// Whether the path stays inside the folder it is added to: no drive, no leading
+// slash, no "..", and no part that Windows would shorten to another name
+template <typename Char> bool is_inside(std::basic_string_view<Char> path) {
+  using namespace detail;
+  return is_local(path) && !is_slash(path.front()) &&
+         std::ranges::find(path, Char(':')) == path.end() &&
+         every_part(path, [](const std::basic_string_view<Char> part) {
+           return part.back() != Char('.') && part.back() != Char(' ');
+         });
+}
+
+inline bool is_inside(const std::string &path) {
+  return is_inside(std::string_view(path));
+}
+
 inline bool is_local(const std::string &path) {
   return is_local(std::string_view(path));
 }

@@ -72,5 +72,17 @@ int main() {
   check(is_local(std::wstring(L"C:\\caf\u00E9\\\u4E2D.lua")), "other scripts");
   check(is_local(std::string("C:\\caf\xC3\xA9\\a.lua")), "UTF-8");
 
+  for (const std::string path : {"a", "a.txt", "a/b\\c.txt", "a//b", "..a",
+                                 "~-gname.png", "a b/c", ".hidden"}) {
+    check(is_inside(path), path);
+  }
+  for (const std::string path :
+       {"",      "/a",       "\\a",      "C:a",   "C:\\a", "..",
+        "../a",  "a/../b",   "a\\..\\b", ".",     "a/.",   "a.",
+        "a ",    "a./b",     "a /b",     "a:b",   "nul",   "a/com1.txt",
+        "//h/s", "\\\\h\\s", "a\nb",     "..\\a", "...",   ".. /a"}) {
+    check(!is_inside(path), path);
+  }
+
   std::puts("safe_path: all checks passed");
 }
