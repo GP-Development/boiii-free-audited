@@ -2,12 +2,6 @@
 
 #include "steam.hpp"
 
-#include <utils/flags.hpp>
-#include <utils/io.hpp>
-#include <utils/nt.hpp>
-
-#include "../component/steam_proxy.hpp"
-
 namespace steam {
 uint64_t callbacks::call_id_ = 0;
 std::recursive_mutex callbacks::mutex_;
@@ -91,20 +85,7 @@ void callbacks::run_callbacks() {
 
 bool SteamAPI_RestartAppIfNecessary() { return false; }
 
-bool SteamAPI_Init() {
-  const std::filesystem::path steam_path = SteamAPI_GetSteamInstallPath();
-  if (steam_path.empty())
-    return true;
-
-  ::utils::nt::library::load(steam_path / "tier0_s64.dll");
-  ::utils::nt::library::load(steam_path / "vstdlib_s64.dll");
-  ::utils::nt::library::load(steam_path / "gameoverlayrenderer64.dll");
-  ::utils::nt::library::load(steam_path / "steamclient64.dll");
-
-  steam_proxy::initialize();
-
-  return true;
-}
+bool SteamAPI_Init() { return true; }
 
 void SteamAPI_RegisterCallResult(callbacks::base *result, const uint64_t call) {
   callbacks::register_call_result(call, result);

@@ -1436,7 +1436,7 @@ void sys_create_console_stub(const HINSTANCE h_instance) {
     return;
   }
 
-  LoadLibraryA("Msftedit.dll");
+  utils::nt::library::load_system("Msftedit.dll");
 
   char text[CONSOLE_BUFFER_SIZE]{0};
 

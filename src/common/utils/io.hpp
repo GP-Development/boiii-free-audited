@@ -34,6 +34,9 @@ inline bool write_file(const std::filesystem::path &file,
 bool replace_file(const std::filesystem::path &file, const std::string &data);
 bool read_file(const std::filesystem::path &file, std::string *data);
 std::string read_file(const std::filesystem::path &file);
+// For files that come with a mod or map. Empty if it is missing or over 1 MB,
+// so that a huge one can't fill the memory or overflow a parser's counters
+std::string read_small_file(const std::filesystem::path &file);
 size_t file_size(const std::filesystem::path &file);
 bool create_directory(const std::filesystem::path &directory);
 bool directory_exists(const std::filesystem::path &directory);

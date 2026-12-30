@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Choose which mods and maps may use the game's restricted Lua functions.
+"""Choose which mods and maps the game may load.
 
-The game blocks file access, programs and DLLs for every mod and
-map whose files do not match an entry in the trust file, by default
+The game refuses to load every mod and custom map whose files do not match an
+entry in the trust file, by default
 ``%LOCALAPPDATA%\\boiii\\trusted_mods.txt``. This tool fingerprints a folder and
 edits that file. It only ever *reads* the folder: nothing in it is run or
 imported.
@@ -378,7 +378,7 @@ def command_remove(arguments: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     """Describe the command line."""
     parser = argparse.ArgumentParser(
-        description="Choose which mods and maps may use restricted Lua functions.",
+        description="Choose which mods and maps the game may load.",
         epilog="Trusted code is not sandboxed. Read docs/trusting-mods.md first.",
     )
     parser.add_argument(

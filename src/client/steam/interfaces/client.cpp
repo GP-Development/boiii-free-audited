@@ -205,12 +205,6 @@ void *client::GetISteamController(HSteamUser hSteamUser, HSteamPipe hSteamPipe,
 
 void *client::GetISteamUGC(HSteamUser hSteamUser, HSteamPipe hSteamPipe,
                            const char *pchVersion) {
-  static auto x = [] {
-    steam_proxy::create_ugc();
-    return 0;
-  }();
-  (void)x;
-
   static ugc u;
   return &u;
 }

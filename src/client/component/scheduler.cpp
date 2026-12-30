@@ -24,6 +24,22 @@ struct task {
 
 using task_list = std::vector<task>;
 
+// Tasks handle data from other PCs. An exception that leaves one would pass
+// through the engine's own code and close the game, so it stops here
+template <typename F> bool run_safely(F &&function) {
+  try {
+    function();
+    return true;
+  } catch (const std::exception &e) {
+    // A looping task may fail on every frame
+    static std::atomic_uint32_t reports = 0;
+    if (reports.fetch_add(1) < 100) {
+      printf("[Scheduler] A task failed: %s\n", e.what());
+    }
+    return false;
+  }
+}
+
 class task_pipeline {
 public:
   void add(task &&new_task) {
@@ -47,7 +63,8 @@ public:
         } else {
           i->last_call = now;
 
-          const bool res = i->handler();
+          bool res = COND_END;
+          run_safely([&] { res = i->handler(); });
           if (res == COND_END) {
             i = tasks.erase(i);
           } else {
@@ -119,7 +136,8 @@ void loop(const schedulerCallback_t &callback, const pipeline type,
           const std::chrono::milliseconds delay) {
   schedule(
       [callback]() {
-        callback();
+        // One failure must not end a task that is meant to keep running
+        run_safely(callback);
         return COND_CONTINUE;
       },
       type, delay);

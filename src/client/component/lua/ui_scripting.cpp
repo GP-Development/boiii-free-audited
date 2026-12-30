@@ -16,7 +16,6 @@
 #include <component/command.hpp>
 #include <component/content_trust.hpp>
 #include <component/getinfo.hpp>
-#include <component/imgui_overlay.hpp>
 #include <component/path.hpp>
 #include <component/scheduler.hpp>
 #include <component/script.hpp>
@@ -28,6 +27,7 @@
 #include <utils/flags.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
+#include <utils/safe_path.hpp>
 #include <utils/string.hpp>
 
 #include <frozen/string.h>
@@ -927,57 +927,28 @@ void hook_unsafe_function(const game::base_symbol<T> &sym) {
 
 utils::hook::detour Lua_CoD_LuaCall_OpenURL_hook;
 
-std::optional<std::string> external_url_host(const std::string_view &url) {
-  constexpr std::string_view scheme = "https://";
-  if (url.size() > 512 || !url.starts_with(scheme) ||
-      !std::ranges::all_of(url, [](const unsigned char c) {
-        return c > 0x20 && c < 0x7f && c != '\\' && c != '"';
-      })) {
-    return std::nullopt;
-  }
-  const std::string_view host = url.substr(
-      scheme.size(), url.find_first_of("/?#", scheme.size()) - scheme.size());
-  if (host.find('.') == std::string_view::npos || host.front() == '.' ||
-      host.back() == '.' || !std::ranges::all_of(host, [](const char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '.' ||
-               c == '-';
-      })) {
-    return std::nullopt;
-  }
-  return std::string(host);
+// Only addresses that can be shown as they are
+bool is_plain_url(const std::string_view &url) {
+  return url.size() <= 256 && url.starts_with("https://") &&
+         std::ranges::all_of(url, [](const unsigned char c) {
+           return c > 0x20 && c < 0x7f && c != '\\' && c != '"' && c != '^' &&
+                  c != '%';
+         });
 }
 
+// Never opens a browser, not even after asking: a script could put anything in
+// the address, and the game itself has no need for the web
 luaReturnCount_e open_url_stub(lua_State *luaVM) {
-  static std::unordered_set<std::string> declined;
-  static std::atomic<bool> pending{false};
   if (!game::is_client() || lua_gettop(luaVM) < 1 || !lua_isstring(luaVM, 1)) {
     return luaReturnCount_e::NONE;
   }
   const std::string url = lua_tostring(luaVM, 1);
-  const std::optional<std::string> host = external_url_host(url);
-  if (!host || declined.contains(url) || imgui_overlay::confirmation_active() ||
-      pending.exchange(true)) {
-    return luaReturnCount_e::NONE;
+  if (is_plain_url(url)) {
+    game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
+                          game::consoleLabel_e::DEFAULT,
+                          "A menu wanted to open this link: %s\n", url.c_str());
+    toast::info("Link not opened", url);
   }
-  imgui_overlay::show_confirmation(
-      "Open link?",
-      std::format("Open this link in your browser?\n\n{}\n\n"
-                  "Website: {}",
-                  url, *host),
-      [url] {
-        pending = false;
-        scheduler::once(
-            [url] {
-              ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr,
-                            SW_SHOWNORMAL);
-            },
-            scheduler::pipeline::async);
-      },
-      [url] {
-        pending = false;
-        scheduler::once([url] { declined.insert(url); },
-                        scheduler::pipeline::main);
-      });
   return luaReturnCount_e::NONE;
 }
 
@@ -1673,7 +1644,7 @@ DWORD WINAPI mod_get_module_file_name_a(HMODULE module, LPSTR buffer,
 }
 
 void patch_mod_module(const std::filesystem::path &path) {
-  const utils::nt::library mod(LoadLibraryW(path.wstring().c_str()));
+  const utils::nt::library mod = utils::nt::library::load(path);
   if (!mod) {
     return;
   }
@@ -1823,7 +1794,10 @@ void *CL_KeyEvent_CustomKeymap() {
 // or watch files elsewhere on the disk
 bool is_in_script_folder(const std::filesystem::path &file) {
   // Even looking at a network path sends Windows credentials to its server
-  if (file.native().starts_with(L"\\\\") || file.native().starts_with(L"//")) {
+  if (!utils::safe_path::is_local(file.native())) {
+    game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
+                          game::consoleLabel_e::DEFAULT,
+                          "^1This path is not allowed\n");
     return false;
   }
 

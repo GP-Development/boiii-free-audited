@@ -634,6 +634,15 @@ local optimizationFlags = {
   "-fcf-protection=none",
 }
 
+-- Puts a random value on the stack of functions with arrays or pointers to local
+-- variables, and stops the program if it was overwritten before they return.
+-- Control Flow Guard stays off for the same reason as CET above: the game and
+-- this program call code that was made or moved while running, which its list of
+-- allowed addresses doesn't know.
+local hardeningFlags = {
+  "-fstack-protector-strong",
+}
+
 local toolsetConfigurationFlags = {
   -- Use LLD as linker
   "-fuse-ld=lld",
@@ -675,7 +684,7 @@ linkoptions({ "/IGNORE:4702", "/LTCG" })
 filter({})
 filter({ "configurations:Release", "toolset:not msc*" })
 
-buildoptions(mergeArrays(archFlags, optimizationFlags, toolsetConfigurationFlags))
+buildoptions(mergeArrays(archFlags, hardeningFlags, optimizationFlags, toolsetConfigurationFlags))
 linkoptions(mergeArrays(archFlags, toolsetConfigurationFlags, optimizationFlags, clangLinkerOptimizationFlags))
 filter({})
 
@@ -697,7 +706,7 @@ linkoptions({
 })
 filter({})
 filter({ "configurations:Debug", "toolset:not msc*" })
-buildoptions(mergeArrays(archFlags, toolsetConfigurationFlags, {
+buildoptions(mergeArrays(archFlags, hardeningFlags, toolsetConfigurationFlags, {
   "-Wl,/NODEFAULTLIB:libcmt.lib",
   "-Wl,/NODEFAULTLIB:libucrt.lib",
   "-l libcmtd.lib",
@@ -768,11 +777,13 @@ local function game_project(name, target)
   links({ "common" })
 
   dependencies.imports()
+  -- The second linker option makes Windows look for the DLLs this program needs
+  -- only in System32, never next to the program or in the current folder.
   filter("toolset:msc*")
-  linkoptions({ "/base:0x170000000" })
+  linkoptions({ "/base:0x170000000", "/DEPENDENTLOADFLAG:0x800" })
   filter({})
   filter("toolset:not msc*")
-  linkoptions({ "-Wl,/base:0x170000000" })
+  linkoptions({ "-Wl,/base:0x170000000", "-Wl,/dependentloadflag:0x800" })
   filter({})
 end
 
@@ -811,7 +822,8 @@ filter({})
 
 filter("toolset:not msc*")
 
-buildoptions({ "-fno-lto" })
+-- The check needs the C runtime, which this DLL doesn't have
+buildoptions({ "-fno-lto", "-fno-stack-protector" })
 -- equivalents for /NODEFAULTLIB and /IGNORE:4210 for gcc/clang
 linkoptions({
   "-nodefaultlibs",

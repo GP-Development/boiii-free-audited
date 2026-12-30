@@ -122,8 +122,6 @@ constexpr option_row COMPATIBILITY_ROWS[] = {
      "Uses the menus of the game, or of a mod, instead of BOIII's."},
     {option::safe, "Safe mode",
      "Starts in a window with vsync off. Try this if the screen stays black."},
-    {option::nosteam, "Bypass Steam",
-     "Starts without connecting to the Steam client."},
 };
 #ifndef BOIII_GUEST
 constexpr option_row ADVANCED_ROWS[] = {

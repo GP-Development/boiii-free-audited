@@ -100,6 +100,8 @@ void lobby_server::handle(const std::string &packet) {
 #ifndef NDEBUG
           printf("[DW]: [lobby]: received client_auth.\n");
 #endif
+          if (packet.size() < 8)
+            return;
           std::string packet_3(packet.data(),
                                packet.size() -
                                    8); // this 8 are client hash check?
@@ -124,9 +126,12 @@ void lobby_server::handle(const std::string &packet) {
           buffer.read_uint32(&msg_count);
 
           char seed[16];
-          buffer.read(16, &seed);
+          if (!buffer.read(16, &seed))
+            return;
 
           std::string enc = buffer.get_remaining();
+          if (enc.size() < 8)
+            return;
 
           char hash[8];
           std::memcpy(hash, &(enc.data()[enc.size() - 8]), 8);
@@ -156,7 +161,8 @@ void lobby_server::handle(const std::string &packet) {
       printf("[DW]: [lobby]: ERROR! received unk message.\n");
       return;
     }
-  } catch (...) {
+  } catch (const std::exception &e) {
+    printf("[DW]: [lobby]: could not handle a message: %s\n", e.what());
   }
 }
 

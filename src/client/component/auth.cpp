@@ -22,7 +22,6 @@
 #include <utils/io.hpp>
 #include <utils/named_mutex.hpp>
 #include <utils/properties.hpp>
-#include <utils/smbios.hpp>
 #include <utils/string.hpp>
 
 #include <game/fragment_handler.hpp>
@@ -43,66 +42,9 @@ std::optional<int32_t> try_parse_int(const std::string_view &str) {
   return ec == std::errc{} && ptr == last ? std::optional(value) : std::nullopt;
 }
 
-std::string get_hdd_serial() {
-  DWORD serial{};
-  if (GetVolumeInformationA("C:\\", nullptr, 0, &serial, nullptr, nullptr,
-                            nullptr, 0) == 0) {
-    return {};
-  }
-
-  return utils::string::va("%08X", serial);
-}
-
-std::string get_hw_profile_guid() {
-  HW_PROFILE_INFO info{};
-  if (GetCurrentHwProfileA(&info) == 0) {
-    return {};
-  }
-
-  return info.szHwProfileGuid;
-}
-
-std::string get_machine_guid() {
-  char guid[256]{};
-  DWORD size = sizeof(guid);
-  const LSTATUS result = RegGetValueA(
-      HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Cryptography", "MachineGuid",
-      RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr, guid, &size);
-  if (result != ERROR_SUCCESS || size <= 1) {
-    return {};
-  }
-
-  return std::string{guid, size - 1};
-}
-
 // The "ezz" strings in this file predate the project's own name. Keep them:
-// they name the key files, the lock and the key derivation input, so renaming
-// them can give an existing player a new identity. See docs/branding.md.
-std::string get_key_entropy(game::ControllerIndex_t controllerIndex) {
-  std::string entropy = utils::smbios::get_uuid();
-
-  entropy.append(utils::smbios::get_uuid());
-  entropy.append(get_machine_guid());
-  entropy.append(get_hw_profile_guid());
-  entropy.append(get_hdd_serial());
-
-  if (entropy.empty()) {
-    entropy.resize(32);
-    utils::cryptography::random::get_data(entropy.data(), entropy.size());
-  } else {
-    entropy.append(game::alias() ? "ezz-boiii-auth-alias-v2"
-                                 : "ezz-boiii-auth-v2");
-  }
-
-  if (controllerIndex != game::ControllerIndex_t::CONTROLLER_INDEX_0) {
-    uint32_t index_raw = static_cast<uint32_t>(controllerIndex);
-    std::string index_str = utils::string::va("%X", index_raw);
-    entropy.append(index_str);
-  }
-
-  return entropy;
-}
-
+// they name the key files and the lock, so renaming them can give an existing
+// player a new identity. See docs/branding.md.
 static utils::named_mutex key_file_mutex{"ezz-boiii-auth-key-lock"};
 
 std::filesystem::path key_file_path(game::ControllerIndex_t controllerIndex,
@@ -185,8 +127,9 @@ load_or_generate_key(game::ControllerIndex_t controllerIndex) {
     return key;
   }
 
-  key = utils::cryptography::ecc::generate_key(
-      512, get_key_entropy(controllerIndex));
+  // From Windows' secure random numbers. It used to be made from the PC's
+  // serial numbers, which other programs can read and which don't change
+  key = utils::cryptography::ecc::generate_key(512);
   if (!key.is_valid()) {
     throw std::runtime_error("Failed to generate cryptographic key!");
   }
@@ -222,19 +165,39 @@ static std::mutex latest_challenge_mutex;
 typedef array<uint8_t, CHALLENGE_LENGTH> challenge_t;
 static challenge_t latest_challenge = {0};
 
+// What the joining player signs. It names the host the player connected to, so
+// a PC in between can't pass on another host's challenge and join there with
+// the player's signature
+std::string challenge_message(const game::net::netadr_t &host,
+                              const uint8_t *challenge) {
+  std::string message = "boiii-connect-v1";
+  if (network::is_ip_address(host)) {
+    const uint32_t ip = ntohl(host.addr);
+    for (const int shift : {24, 16, 8, 0}) {
+      message.push_back(static_cast<char>(ip >> shift & 0xFF));
+    }
+    message.push_back(static_cast<char>(host.port >> 8 & 0xFF));
+    message.push_back(static_cast<char>(host.port & 0xFF));
+  } else {
+    message.append(6, '\0'); // Our own game, which has no address
+  }
+  message.append(reinterpret_cast<const char *>(challenge), CHALLENGE_LENGTH);
+  return message;
+}
+
 void set_challenge(const game::net::netadr_t &target,
                    const network::data_view &data,
                    game::LocalClientNum_t client_num) {
+  // Only from the host we are joining, or from our own game
+  if (data.size() < CHALLENGE_LENGTH ||
+      (target.type != game::net::netadrtype_t::LOOPBACK &&
+       !party::is_host(target))) {
+    return;
+  }
 
   {
     std::scoped_lock lock(latest_challenge_mutex);
-
-    // We probably do not need to bother zeroing the latest_challenge bytes
-    // first, as if an incomplete challenge has been received, this will cause
-    // an error either way, cleanly handling this exceptional case for us.
-    memcpy(latest_challenge, data.data(),
-
-           std::min<size_t>(std::size(latest_challenge), data.size()));
+    memcpy(latest_challenge, data.data(), CHALLENGE_LENGTH);
   }
 
   for (game::LocalClientNum_t local_client_idx = game::LOCAL_CLIENT_0;
@@ -251,15 +214,14 @@ void set_challenge(const game::net::netadr_t &target,
 }
 
 std::string serialize_connect_data(game::ControllerIndex_t controllerIndex,
+                                   const game::net::netadr_t &host,
                                    const char *data, const int length) {
 
   std::string challenge;
 
   {
     std::scoped_lock lock(latest_challenge_mutex);
-    challenge = std::string(
-        const_cast<const char *>(reinterpret_cast<char *>(latest_challenge)),
-        CHALLENGE_LENGTH);
+    challenge = challenge_message(host, latest_challenge);
   }
 
   utils::byte_buffer buffer{};
@@ -284,7 +246,7 @@ bool send_fragmented_connect_packet(game::ControllerIndex_t controllerIndex,
                                     const char *data, const int length) {
 
   const std::string connect_data =
-      serialize_connect_data(controllerIndex, data, length);
+      serialize_connect_data(controllerIndex, *adr, data, length);
   game::fragment_handler::fragment_data(
       connect_data.data(), connect_data.size(),
       [&](const utils::byte_buffer &buffer) {
@@ -486,13 +448,22 @@ void dispatch_connect_packet(const game::net::netadr_t &target,
   key.deserialize(&key_ser);
 
   const auto challenge = expected_challenge(target);
-  if (!challenge ||
+  // The address of this PC that the player reached
+  const std::optional<game::net::netadr_t> reached =
+      is_own_game(target) ? target : network::get_local_address_for(target);
+  const std::string message =
+      challenge && reached ? challenge_message(*reached, challenge->data())
+                           : std::string{};
+  if (message.empty() ||
       !utils::cryptography::ecc::verify_message(
-          key, challenge->data(), challenge->size(),
+          key, reinterpret_cast<const uint8_t *>(message.data()),
+          message.size(),
           reinterpret_cast<const uint8_t *>(signature_serialized_str.data()),
           signature_serialized_str.size())) {
 
-    network::send(target, "error", "Bad signature");
+    network::send(target, "error",
+                  "Bad signature. All PCs need the same version of BOIII, "
+                  "and have to join through the host's LAN address.");
     return;
   }
 
@@ -546,7 +517,13 @@ void handle_connect_packet_fragment(const game::net::netadr_t &target,
     if (game::fragment_handler::handle(target, buffer, final_packet)) {
       scheduler::once(
           [t = target, p = std::move(final_packet), client_num = client_num] {
-            dispatch_connect_packet(t, p, client_num);
+            // Anyone on the network can send this, and reading past the end of
+            // a cut-off packet throws
+            try {
+              dispatch_connect_packet(t, p, client_num);
+            } catch (const std::exception &e) {
+              printf("Refused a malformed connect packet: %s\n", e.what());
+            }
           },
           scheduler::pipeline::server);
     }

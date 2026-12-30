@@ -38,7 +38,8 @@ void report_missing(game::ZoneType type, const std::string_view &name,
 bool mod_switch_requires_fs_reinitialization(
     const std::string_view &current_mod, const std::string_view &new_mod);
 bool mod_load_requires_fs_reinitialization(std::string_view &mod_name);
-void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
+// False if the mod is not trusted, so it was not loaded
+bool setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
                             const std::string_view &usermap,
                             const std::string_view &mod,
                             bool force_fs_reinit = false);

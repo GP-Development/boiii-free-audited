@@ -58,9 +58,10 @@ means a crash at startup.
       PNG with the right picture and colors for each installed official map. The
       launcher then shows them. The next start saves nothing.
 - [ ] Delete `cache\official_previews` and repeat that with DXVK's `d3d11.dll`
-      next to the game's exe, with ReShade, and with the Steam overlay on. The
-      game must not crash. The console may say that it could not save pictures,
-      or that the game has none loaded, but every PNG it does save is right.
+      next to the game's exe and with ReShade. Neither is loaded any more, as
+      system DLLs only come from Windows' own folder. The game must not crash.
+      The console may say that it could not save pictures, or that the game has
+      none loaded, but every PNG it does save is right.
 - [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
       not change the picture of Shadows of Evil.
 - [ ] Copy a mod to `mods\copycat`, give it another picture, and set the
@@ -83,6 +84,13 @@ means a crash at startup.
       `require` loaders. Their addresses are not verified.
 - [ ] With another version of the game's exe, it stops with a message about
       verifying the game files. Use a copy of the game folder for this.
+- [ ] After the first start, change one byte in the middle of a copy of
+      `BlackOps3.exe` and start that copy's folder. It stops with a message that
+      the file has changed. With the original file it starts again.
+- [ ] Note every `The game can use ... which has no check of its own` line in
+      the console. Sound, video, controllers and the text overlay still work:
+      Windows DLLs now only load from Windows' own folder.
+- [ ] Clicking a link in the menus shows its address and opens no browser.
 - [ ] After starting the game from the launcher without changing an option, a
       question in the game's overlay still appears and its buttons work, for
       example the one in part 4 before B follows A. The launcher and the overlay
@@ -128,6 +136,9 @@ means a crash at startup.
       lookup was refused. That is the block working.
 - [ ] Process Monitor shows writes only in the game folder,
       `%LOCALAPPDATA%\boiii` and the temp folder, and no new program started.
+- [ ] With Steam running, no Steam overlay appears, and Process Monitor shows
+      that `boiii.exe` loads no `steamclient64.dll` or
+      `gameoverlayrenderer64.dll` by itself.
 - [ ] Give VM A internet access and repeat the first two checks. This matters
       most: only now would forgotten code get an answer. Take the access away
       again afterwards.
@@ -149,6 +160,9 @@ means a crash at startup.
       opened from the Play Local menu. After A sets **Visible on Local Network**
       (`sv_lanDiscoverable`) to disabled, B no longer finds it, but can still
       join by IP address.
+- [ ] Give A a second network adapter in another local network. B can still find
+      and join A through the first one, without `Bad signature`.
+- [ ] B and a third player in A's party see each other's names and emblems.
 - [ ] Repeat the first test with [the firewall rules](../firewall.md) in place.
 
 ## 5. Maps and mods
@@ -158,13 +172,13 @@ means a crash at startup.
 - [ ] B lacks the map. B gets a message that names it, and nothing is
       downloaded.
 - [ ] B has another version of the map. B gets a message about the versions.
-- [ ] An untrusted mod loads. If it uses files or DLLs, the console says that
-      they are blocked.
-- [ ] After following [trusting-mods.md](../trusting-mods.md), the same mod can
-      use them.
-- [ ] Change one byte in one of its files. The mod is untrusted again.
-- [ ] Load a trusted mod that uses its powers, then an untrusted one. The second
-      is refused until the game restarts.
+- [ ] Without a trust file, a mod, a map in `usermaps` and a Steam Workshop map
+      are all refused with a message that says how to trust them, from the menus
+      and when joining a host that runs one. The game stays usable afterwards.
+- [ ] After following [trusting-mods.md](../trusting-mods.md), each of them
+      loads, and a mod that uses files or DLLs can use them.
+- [ ] Change one byte in one of its files. The mod is refused again, and other
+      trusted ones still load.
 - [ ] Note every `Blocked a script's console command` line in the console, with
       the map it came from. These show whether the short list of allowed
       commands breaks a map you care about.

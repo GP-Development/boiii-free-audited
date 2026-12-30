@@ -82,7 +82,11 @@ void udp_server::frame() {
       break;
     }
 
-    this->handle(packet.endpoint, std::move(packet.data));
+    try {
+      this->handle(packet.endpoint, std::move(packet.data));
+    } catch (const std::exception &e) {
+      printf("[DW]: could not handle a message: %s\n", e.what());
+    }
   }
 }
 } // namespace demonware

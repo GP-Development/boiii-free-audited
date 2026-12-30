@@ -13,8 +13,11 @@ one of these ways:
 >
 > **Refuse any map or mod with a `.dll` or `.exe` inside.** A map doesn't need
 > one, and it can take over your PC. The script below looks for them. The only
-> exception is a mod that you have decided to trust like a program: read
-> [trusting-mods.md](trusting-mods.md) first.
+> exception is a mod that says what it needs a DLL for, from an author you would
+> also take a program from.
+>
+> Even without one, the game loads a map or mod only after you
+> [trust it](trusting-mods.md).
 
 ## How the check works
 
@@ -84,7 +87,8 @@ it.
    python scripts/share_content.py verify "C:\Games\BO3\usermaps\zm_example" zm_example.sha256 --list-hash "1a2b3c4d ..."
    ```
 
-4. Play only if the script says that all files match and the hash is the same.
+4. Go on only if the script says that all files match and the hash is the same.
+   Then [trust the folder](trusting-mods.md), or the game refuses to load it.
 
 ## What the script reports
 

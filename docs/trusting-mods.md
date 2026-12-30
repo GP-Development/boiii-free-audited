@@ -1,11 +1,14 @@
 # Trusting Mods and Maps
 
-Mods and custom maps contain Lua scripts. By default, those scripts can't open
-files, use the web, run programs or load DLLs. Many mods don't need any of that.
-Some do, for example to save progress between matches.
+The game loads a mod or custom map only if you have added it to a trust file on
+your PC. This also covers Steam Workshop items, and the map or mod of a host you
+join. The maps that belong to the game always work.
 
-You can lift the block for a mod or map by adding it to a trust file on your PC.
-Nothing in the game can do this for you: there is no prompt and no launch
+The reason: loading one is like running a program. Its files are read by the
+game's own old code, which checks them badly, and its Lua scripts can open
+files, run programs and load DLLs.
+
+Nothing in the game can add a mod for you: there is no prompt and no launch
 option.
 
 > [!WARNING]
@@ -16,19 +19,17 @@ option.
 
 ## Before you trust a mod
 
-First ask whether you need to. Play the mod untrusted. If it works, leave it
-that way.
-
-If something is missing, open the console. A line such as this shows that the
-mod is untrusted:
+When you load something that isn't in the trust file, a message like this
+appears in the game and in the console, and nothing from it is loaded:
 
 ```
-[Lua] '1234567890' is not trusted: there is no trust file. File access,
-programs and DLLs stay blocked for all mods and maps until the game
-restarts.
+'1234567890' was not loaded, because you have not trusted it: there is no trust
+file. A mod or map can take over your PC, so check who made it, then add it with
+scripts/trust_mod.py. See docs/trusting-mods.md.
 ```
 
-Then look at what you would be trusting:
+Don't add it just to make the message go away. First look at what you would be
+trusting:
 
 1. **Who made it?** Get it from the author's own Steam Workshop page. Be careful
    with re-uploads, and with items that changed owner.
@@ -68,7 +69,8 @@ Use the folder itself, not the `zone` folder inside it.
    python scripts/trust_mod.py add "C:\Games\BO3\mods\some_mod" --label "Some mod"
    ```
 
-3. Start the game and load the mod. If a block remains, the console says why.
+3. Start the game and load the mod. If it is still refused, the message says
+   why.
 
 The script only reads the folder. It never runs anything from it.
 
@@ -93,41 +95,32 @@ Compare it between PCs to be sure that everyone has the same version.
 ## Why it stopped working
 
 **The mod was updated.** Trust covers the exact files you added. If a single
-byte changes, or a file is added, removed or renamed, the mod is blocked again.
+byte changes, or a file is added, removed or renamed, the mod is refused again.
 The author's account could have been stolen, so check what changed before you
 run `add` again. Using the same label replaces the old entry.
 
 **The mod saves into its own folder.** That changes its files, so it loses trust
 the next time the game checks. Such a mod can't stay trusted.
 
-**Something else is loaded with it.** A mod and a map share one Lua environment,
-so the block is lifted only if both are trusted. For a trusted mod on a custom
-map, trust the map too.
+**Something else is loaded with it.** For a trusted mod on a custom map, trust
+the map too.
 
 **You have Lua files in `<game folder>\boiii`.** No trust entry covers that
-folder, so any Lua file there blocks everything. Move your own scripts to
-`%LOCALAPPDATA%\boiii\data`. The game always treats that folder as its own, so
-never put a script there that you would not trust.
+folder, so with any Lua file there, all mods and maps run without file access,
+programs and DLLs. Move your own scripts to `%LOCALAPPDATA%\boiii\data`. The
+game always treats that folder as its own, so never put a script there that you
+would not trust.
 
-**Something untrusted was loaded earlier.** It may have left something behind,
-so the block stays until you restart the game.
-
-**The game refused to load a mod or map.** Once trusted scripts have used what
-you allowed, the game can't undo their changes, so it loads nothing untrusted
-until you restart it. Going to another trusted mod or map, or to a stock map, is
-fine.
+**It changed while it was loaded.** Its scripts then lose file access, programs
+and DLLs, and so does everything else until you restart the game.
 
 **The folder contains a link.** The script and the game refuse symbolic links
 and junctions, because the files behind them could be anywhere.
 
 ## What this does not protect against
 
-- Blocking Lua is not a sandbox for the rest of a mod. A map's `.ff` files are
-  read by the game's own old code, and a deliberately broken one might exploit a
-  bug in it. Only install content from people you have some reason to trust.
-- Menu scripts can still use the game's own functions, as they always could.
-  That includes running console commands and changing game settings, even in a
-  mod you don't trust.
+- Anything a trusted mod or map does. The game can't tell a good one from a bad
+  one; it only makes sure that you get exactly the files you decided to trust.
 - The game hashes the files just before it loads them. A program that is already
   running on your PC could change them in between. For DLLs that gap is closed:
   the file is locked, checked again and then loaded. A trusted DLL can still

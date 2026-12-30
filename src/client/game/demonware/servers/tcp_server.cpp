@@ -49,7 +49,11 @@ void tcp_server::frame() {
       break;
     }
 
-    this->handle(packet);
+    try {
+      this->handle(packet);
+    } catch (const std::exception &e) {
+      printf("[DW]: could not handle a message: %s\n", e.what());
+    }
   }
 }
 

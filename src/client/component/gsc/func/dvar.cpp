@@ -1,5 +1,6 @@
 #include <std_include.hpp>
 
+#include "client_dvars.hpp"
 #include "command.hpp"
 #include "func.hpp"
 
@@ -88,6 +89,10 @@ void handle_unknown_server_command() {
 
   const char *name = args->argv[nesting][1];
   const char *value = args->argv[nesting][2];
+  // The host decides what it sends, so only this side's list counts
+  if (!client_dvars::is_allowed(name, value)) {
+    return;
+  }
   EngineDependentDvarMut dvar = Dvar_FindVar(name);
   if (!dvar || (dvar.flags()._raw & PROTECTED_DVAR_FLAGS)) {
     return;
@@ -112,6 +117,12 @@ void set(scriptInstance_t inst, game::ClientNum_t client_num,
   if (!game::validate(client_num) || !dvar) {
     Scr_ParamError(inst, command_index,
                    "^1[setclientdvar] Invalid arguments\n");
+    return;
+  }
+  if (!client_dvars::is_allowed(dvar->first, dvar->second)) {
+    printf("setclientdvar: \"%s\" is not one of the settings a host may "
+           "change on other PCs, or the value is not a number\n",
+           utils::string::replace(dvar->first, "%", "").c_str());
     return;
   }
 

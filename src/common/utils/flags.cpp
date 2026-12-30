@@ -102,8 +102,9 @@ int32_t parse_flags(int argc, char *argv[],
       .help("Launch as a dedicated server")
       .default_value(false)
       .implicit_value(true);
+  // Older shortcuts have this one, and an unknown option stops the game
   program.add_argument("-nosteam", "--nosteam")
-      .help("Bypass Steam entirely")
+      .help("Does nothing: the game never connects to Steam")
       .default_value(false)
       .implicit_value(true);
   program.add_argument("-nointro", "--nointro")

@@ -279,6 +279,11 @@ printf("score = %d", self.score);
 
 All file helpers use paths relative to `boiii/scriptdata`.
 
+Scripts can only write data files: `.csv`, `.dat`, `.ini`, `.json`, `.log`,
+`.tsv`, `.txt` and `.xml`. One write can be up to 16 MB, and all writes together
+up to 512 MB until the game restarts. Anything else is refused, the function
+returns false, and the console says why.
+
 ## Text file helpers
 
 Available helpers:
@@ -462,6 +467,11 @@ player setclientdvar("cg_fov 120");
 Notes:
 
 - This is client-side. It does not change the server's own dvar value.
+- Only a few display settings work, and only with a number as the value:
+  `cg_draw2D`, `cg_drawCrosshair`, `cg_fov`, `cg_fov_default`, `cg_fovMin`,
+  `cg_fovScale`, `cg_gun_x`, `cg_gun_y`, `cg_gun_z`, `cg_thirdPerson`,
+  `cg_thirdPersonAngle` and `cg_thirdPersonRange`. Each player's own PC checks
+  this, so a host can't change anything else there.
 - Sent dvars are tracked, and BOIII resets them when the script system shuts
   down so the client is not left with stale overrides from an old match.
 

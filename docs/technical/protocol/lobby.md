@@ -153,9 +153,27 @@ lobbyJoin match <xnaddr>
     endpoint, so the engine's later lobby packets reach the joiner, and replies
     `lobbyHost` describing its game lobby if it has one, or its party lobby
     otherwise.
+  - It also sends `lobbyConfirm`. Player profiles are only sent after the answer
+    to that.
 - If the joiner gets no reply within 4 seconds, the join fails. For a server
   that advertised `lobby` as `game`, the joiner connects to the server directly
   instead.
+
+### `lobbyConfirm` (host to joiner) and `lobbyConfirmed` (joiner to host)
+
+```
+lobbyConfirm <32 hex digits>
+lobbyConfirmed <32 hex digits>
+```
+
+The sender address of a packet can be forged, and the profiles of all players
+are much bigger than a `lobbyJoin`. Without this step, a forged request would
+make the host send them to a PC that never asked.
+
+- **Joiner handling**: sends the same random number back. Ignored unless it
+  comes from the host the joiner is joining.
+- **Host handling**: sends the profiles (`profileInfo`) if the number is the one
+  it issued to that address, and the joiner is still a lobby peer that may join.
 
 ### `lobbyHost` (host to joiner)
 
@@ -327,27 +345,36 @@ getChallengeResponse <32 bytes>
 
 The payload is 32 raw random bytes, not text.
 
-- **Client handling**: stores the challenge and moves every connecting local
-  client from the challenging state to the connecting state, which sends
-  `connect`.
+- **Client handling**: ignored if it is shorter, or doesn't come from the host
+  being joined or the client's own game. Stores the challenge and moves every
+  connecting local client from the challenging state to the connecting state,
+  which sends `connect`.
 
 ### `connect` (client to server, fragmented)
 
 The reassembled message:
 
-| Type    | Field                                                                  |
-| ------- | ---------------------------------------------------------------------- |
-| string  | The player's ECC public key                                            |
-| string  | Signature of the 32-byte challenge, made with the matching private key |
-| `int32` | Profile version                                                        |
-| string  | Profile data                                                           |
-| string  | The engine's connect info string                                       |
+| Type    | Field                                                   |
+| ------- | ------------------------------------------------------- |
+| string  | The player's ECC public key                             |
+| string  | Signature made with the matching private key, see below |
+| `int32` | Profile version                                         |
+| string  | Profile data                                            |
+| string  | The engine's connect info string                        |
+
+The signature covers the text `boiii-connect-v1`, the server's IPv4 address (4
+bytes) and port (2 bytes, high byte first) as the client reached them, and the
+32-byte challenge. For the client's own game, the 6 address bytes are zero.
+Because the address is in it, a PC in between can't use the signature to join
+another server as that player.
 
 - **Server handling**:
   - If the server has a network password and the sender has not proved it knows
     it, replies `error Network password required` to each fragment.
-  - Verifies the signature against the challenge it issued to the sender. On
-    failure it replies `error Bad signature`.
+  - Verifies the signature with its own address, as reached by the sender, and
+    the challenge it issued to the sender. On failure it replies with an `error`
+    that starts with `Bad signature`. This also happens if the two PCs run
+    different versions, or if the sender goes through address translation.
   - Reads `xuid` from the info string. It must equal the hash of the public key,
     so a player can't claim someone else's XUID. Otherwise `error Bad XUID`.
   - Reads `name`. It must not be empty or contain `%`, `~` or characters outside

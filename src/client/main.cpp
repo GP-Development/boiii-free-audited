@@ -5,8 +5,10 @@
 
 #include <utils/com.hpp>
 #include <utils/flags.hpp>
+#include <utils/folder_hash.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
+#include <utils/known_file.hpp>
 #include <utils/nt.hpp>
 
 #include <steam/steam.hpp>
@@ -42,9 +44,8 @@ bool restart_app_if_necessary_stub() {
   if (steam_path.empty() ||
       !utils::io::file_exists(steam_path + "/steam.exe")) {
     game::show_error(
-        "Steam must be installed for the game to run. Please install Steam!");
-    ShellExecuteA(nullptr, "open", "https://store.steampowered.com/about/",
-                  nullptr, nullptr, SW_SHOWNORMAL);
+        "Steam must be installed for the game to run. You can get it from "
+        "store.steampowered.com. BOIII doesn't open or download anything.");
     TerminateProcess(GetCurrentProcess(), 1);
   }
 
@@ -175,6 +176,65 @@ void require_supported_client(const std::filesystem::path &client_binary) {
   }
 }
 
+// The game's exe becomes part of this process, so another file in its place
+// would run with all its powers. Its version number is easy to copy, and there
+// is no official list of hashes, so the hash is remembered the first time and
+// has to stay the same. Keep the result until the exe is loaded: it stops other
+// programs from changing the file.
+utils::folder_hash::locked_file
+require_unchanged_binary(const std::string &name) {
+  const std::filesystem::path path = game::get_game_path() / name;
+  const std::filesystem::path list_file =
+      game::get_appdata_path() / "user" / "known_game_files.txt";
+
+  std::error_code ec;
+  std::string reason = "Windows can't tell its size";
+  std::optional<utils::folder_hash::locked_file> file =
+      utils::folder_hash::locked_file::open(path, reason);
+  const uint64_t size = std::filesystem::file_size(path, ec);
+  const std::optional<utils::folder_hash::digest> digest =
+      file && !ec ? file->hash(size, reason) : std::nullopt;
+  if (!digest) {
+    throw std::runtime_error(
+        std::format("{} could not be checked: {}", path.string(), reason));
+  }
+  const std::string hash = utils::folder_hash::to_hex(*digest);
+
+  std::string list;
+  if (utils::io::file_exists(list_file) &&
+      !utils::io::read_file(list_file, &list)) {
+    throw std::runtime_error(
+        std::format("{} could not be read.", list_file.string()));
+  }
+  const utils::known_file::lookup known = utils::known_file::find(list, name);
+  if (!known.valid || (known.hash && *known.hash != hash)) {
+    throw std::runtime_error(std::format(
+        "{} is not the same file as the last time BOIII started it, so the "
+        "game was not started.\n\n"
+        "If Steam has just updated or repaired the game, that is the reason. "
+        "If not, another program may have changed it: open Steam, right-click "
+        "Call of Duty: Black Ops III, and choose Properties > Installed Files "
+        "> Verify integrity of game files.\n\n"
+        "Then delete this file and start BOIII again:\n{}\n\n"
+        "SHA-256 before: {}\nSHA-256 now: {}",
+        name, list_file.string(),
+        known.valid ? *known.hash : "the list is damaged", hash));
+  }
+  if (!known.hash) {
+    if (!list.empty() && !list.ends_with('\n')) {
+      list += '\n';
+    }
+    list += hash + " " + name + "\n";
+    if (!utils::io::write_file(list_file, list)) {
+      throw std::runtime_error(
+          std::format("{} could not be saved.", list_file.string()));
+    }
+    printf("First start with this %s. Its SHA-256 is %s\n", name.c_str(),
+           hash.c_str());
+  }
+  return std::move(*file);
+}
+
 // One file from each part of data/ that startup can't do without, so a folder
 // that was only partly copied is noticed too
 constexpr std::string_view REQUIRED_DATA_FILES[] = {
@@ -236,25 +296,6 @@ FARPROC load_process(const std::string &procname) {
 
   return reinterpret_cast<FARPROC>(proc.get_ptr() +
                                    proc.get_relative_entry_point());
-}
-
-bool handle_process_runner() {
-  const char *const command = "-proc ";
-  const char *parent_proc = strstr(GetCommandLineA(), command);
-
-  if (parent_proc != nullptr) {
-    const uint32_t pid =
-        static_cast<uint32_t>(atoi(parent_proc + strlen(command)));
-    const utils::nt::handle<> process_handle =
-        OpenProcess(SYNCHRONIZE, FALSE, pid);
-    if (process_handle) {
-      WaitForSingleObject(process_handle, INFINITE);
-    }
-
-    return true;
-  }
-
-  return false;
 }
 
 void enable_dpi_awareness() {
@@ -453,11 +494,14 @@ bool resolve_game_path() {
 } // namespace
 
 int main(int argc, char *argv[]) {
-  if (handle_process_runner()) {
-    return 0;
+  FARPROC entry_point{};
+  try {
+    utils::nt::restrict_dll_search();
+  } catch (const std::exception &e) {
+    game::show_error(e.what());
+    return 1;
   }
 
-  FARPROC entry_point{};
   srand(static_cast<uint32_t>(time(nullptr)) ^
         ~(GetTickCount() * GetCurrentProcessId()));
 
@@ -520,11 +564,15 @@ int main(int argc, char *argv[]) {
         }
       }
 
+      const std::string &binary = is_server ? server_binary : client_binary;
+      const utils::folder_hash::locked_file unchanged_binary =
+          require_unchanged_binary(binary);
+
       if (!component_loader::activate(is_server)) {
         return 1;
       }
 
-      entry_point = load_process(is_server ? server_binary : client_binary);
+      entry_point = load_process(binary);
       if (entry_point == nullptr) {
         throw std::runtime_error("Unable to load binary into memory");
       }

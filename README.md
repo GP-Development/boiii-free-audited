@@ -66,7 +66,9 @@ option. Use `boiii-client.exe` to join games: see
 [Client Version](#client-version).
 
 This build has no updater and does not download its own files. To update, build
-the version you want and install its `data` folder with it.
+the version you want and install its `data` folder with it. Update every PC that
+plays together: a host refuses players whose version signs in differently, with
+the message "Bad signature".
 
 **Quick Links:**
 
@@ -100,6 +102,11 @@ the version you want and install its `data` folder with it.
 If the data files are missing, or `BlackOps3.exe` is a version this build does
 not support, BOIII says so and stops. For the second case, use **Verify
 integrity of game files** in Steam.
+
+BOIII remembers the SHA-256 hash of `BlackOps3.exe` from the first start and
+stops if the file changes later. After an update or repair by Steam, delete the
+file that the message names. It can't know whether the very first file was the
+original, so run **Verify integrity of game files** once before you start.
 
 > [!TIP]
 >
@@ -205,8 +212,10 @@ add it to the shortcut that starts the game.
 > **Default Workshop Location (Steam):**
 > `C:/Program Files (x86)/Steam/steamapps/workshop/content/311210/`
 >
-> BOIII finds what the Steam client downloads there. It downloads nothing
-> itself, and a host can't send you maps or mods.
+> BOIII finds what the Steam client downloads there, by looking at Steam's
+> folders. It never connects to Steam, so there is no overlay, and friends don't
+> see what you play. It downloads nothing itself, and a host can't send you maps
+> or mods.
 
 **Installation Steps:**
 
@@ -242,11 +251,16 @@ add it to the shortcut that starts the game.
 > - The files are directly inside that folder. Copy them into
 >   `usermaps/[MAP_NAME]/zone/` or `mods/[MOD_NAME]/zone/`
 
+> [!WARNING]
+>
+> **Nothing is loaded until you trust it.** A mod or custom map can take over
+> your PC like a program can, so every PC refuses it until its owner has added
+> it: see [docs/trusting-mods.md](docs/trusting-mods.md).
+
 **Troubleshooting:**
 
-- If parts of a mod don't work, it may need file access or DLLs. These are
-  blocked unless you trust the mod: see
-  [docs/trusting-mods.md](docs/trusting-mods.md)
+- If a message says that you have not trusted a mod or map, follow
+  [docs/trusting-mods.md](docs/trusting-mods.md). An update needs a new entry
 - If a map doesn't load, verify the folder structure matches
   `[type]/[name]/zone/`
 - If joining a game stops with a message about a missing or different map or
@@ -264,7 +278,6 @@ dedicated servers.
 | Argument              | Description                                                                                                                                                                                                                                  |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-dedicated`          | Launch as a dedicated server.                                                                                                                                                                                                                |
-| `-nosteam`            | Bypass Steam entirely.                                                                                                                                                                                                                       |
 | `-nointro`            | Skip intro videos.                                                                                                                                                                                                                           |
 | `-windowed`           | Launch in windowed mode.                                                                                                                                                                                                                     |
 | `-borderless`         | Launch in borderless fullscreen mode.                                                                                                                                                                                                        |

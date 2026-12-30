@@ -286,7 +286,7 @@ std::string clean_description(const std::string_view &text) {
 void load_workshop_data(game::ugc::UGCItem *item) {
   const char *base_path = item->absolutePathZoneFiles;
   const char *path = utils::string::va("%s/workshop.json", base_path);
-  const std::string json_str = utils::io::read_file(path);
+  const std::string json_str = utils::io::read_small_file(path);
 
   if (json_str.empty()) {
     return;
@@ -356,6 +356,9 @@ void supplement_mods_from_disk() {
   uint32_t count = 0;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(mods_dir, ec)) {
+    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
+      break;
+    }
     if (ec || !entry.is_directory(ec)) {
       continue;
     }
@@ -417,11 +420,6 @@ void supplement_usermaps_from_disk() {
 }
 
 void supplement_ugc_from_workshop(game::ZoneType zoneType) {
-  if (game::ugc::usermapsPool.count >=
-      game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
-    return;
-  }
-
   std::error_code ec;
   const std::filesystem::path current_dir = std::filesystem::current_path();
   const std::filesystem::path steamapps =
@@ -454,6 +452,9 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
   uint32_t count = pool->count;
   for (const std::filesystem::directory_entry &entry :
        std::filesystem::directory_iterator(workshop_path, ec)) {
+    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
+      break;
+    }
     if (ec || !entry.is_directory(ec)) {
       continue;
     }
@@ -463,7 +464,7 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
       continue;
     }
 
-    const std::string json_data = utils::io::read_file(workshop_json.string());
+    const std::string json_data = utils::io::read_small_file(workshop_json);
 
     rapidjson::Document doc;
     const rapidjson::ParseResult parse_result = doc.Parse(json_data.c_str());
@@ -513,10 +514,6 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
       ugc_data->publisherIdHash = game::ugc::UGC_Hash(ugc_data->publisherId);
     }
     ++count;
-
-    if (count >= game::ugc::EXTENDED_WORKSHOP_DATA_POOL_SIZE) {
-      break;
-    }
   }
 
   const uint32_t added = count - pool->count;
@@ -862,7 +859,7 @@ void wait_for_mod_load() {
   }
 }
 
-void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
+bool setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
                             const std::string_view &usermap,
                             const std::string_view &mod, bool force_fs_reinit) {
   const std::string loaded_mod = game::ugc::UGC_ActiveMod_PublisherId();
@@ -880,18 +877,22 @@ void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
     const std::string target_str{target};
     game::ugc::UGC_LoadModByPublisherId_Impl(localClientNum, target_str.data(),
                                              fs_reinit_required);
+    if (content_trust::load_refused()) {
+      return false;
+    }
     if (fs_reinit_required) {
       wait_for_mod_load();
     }
   }
+  return true;
 }
 
 void com_error_missing_map_stub(const char *file, int line,
                                 game::errorParm code, const char *fmt, ...) {
   if (content_trust::load_refused()) {
     game::com::Com_Error_(file, line, code, "%s",
-                          "This map is not trusted, and trusted code has "
-                          "already run. Restart the game to play it.");
+                          "This map was not loaded, because you have not "
+                          "trusted it. See docs/trusting-mods.md.");
     return;
   }
 

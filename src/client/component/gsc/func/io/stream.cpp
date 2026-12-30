@@ -90,6 +90,10 @@ void gscr_printf(scriptInstance_t inst) {
     for (size_t i = 0; format[i] != '\0'; i++) {
       if (format[i] == '%' && std::cmp_less(arg_index, Scr_GetNumParam(inst))) {
         char specifier = format[++i];
+        if (specifier == '\0') {
+          buffer.push_back('%');
+          break;
+        }
         switch (specifier) {
         case 's': {
           const char *arg = Scr_GetString(inst, arg_index);
@@ -113,7 +117,7 @@ void gscr_printf(scriptInstance_t inst) {
           int arg = Scr_GetInt(inst, arg_index);
           char conv_buffer[33];
           auto [ptr, ec] = std::to_chars(
-              conv_buffer, conv_buffer + sizeof(conv_buffer), arg, 8);
+              conv_buffer, conv_buffer + sizeof(conv_buffer) - 1, arg, 8);
           if (ec == std::errc()) {
             *ptr = '\0';
             buffer += conv_buffer;
@@ -133,9 +137,10 @@ void gscr_printf(scriptInstance_t inst) {
         case 'x':
         case 'X': {
           int arg = Scr_GetInt(inst, arg_index);
-          char conv_buffer[9];
+          // A sign, eight digits and the terminator
+          char conv_buffer[10];
           auto [ptr, ec] = std::to_chars(
-              conv_buffer, conv_buffer + sizeof(conv_buffer), arg, 16);
+              conv_buffer, conv_buffer + sizeof(conv_buffer) - 1, arg, 16);
           if (ec == std::errc()) {
             *ptr = '\0';
             if (specifier == 'X') {

@@ -38,7 +38,7 @@ void test_options() {
   assert(parse_options("unsafe-lua noplugins plugins update noupdate beta "
                        "norelaunch master-servers headless dedicated dump "
                        "scriptdata-path=C:\\ +exec +set nointro\t \"nointro\" "
-                       "-nointro NOINTRO")
+                       "-nointro NOINTRO nosteam")
              .none());
 
   option_set all;
@@ -88,7 +88,7 @@ void test_edition() {
   static_assert(edition::IS_GUEST);
   constexpr std::string_view REMOVED[] = {"cheats", "enable-cheats", "console",
                                           "noconsole", "fulllogs"};
-  assert(LAUNCH_OPTIONS.size() == 8);
+  assert(LAUNCH_OPTIONS.size() == 7);
   for (const std::string_view name : REMOVED) {
     assert(!find_option(name));
     assert(parse_options(name).none());
@@ -105,7 +105,7 @@ void test_edition() {
   all.set();
   assert(format_options(all) ==
          "nointro nocinematics noforestcinematic ultrawide nouiscripts safe "
-         "nosteam keep-launcher");
+         "keep-launcher");
   assert(build_command_line(
              L"C:\\boiii-client.exe",
              {L"-c", L"-cheats", L"--cheats", L"-enable-cheats", L"-cheats=1",
@@ -114,8 +114,7 @@ void test_edition() {
               L"--dedicated", L"+set", L"name", L"cheats", L"-alias"},
              all) ==
          L"\"C:\\boiii-client.exe\" +set name cheats -alias -launch -nointro "
-         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe "
-         L"-nosteam");
+         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe");
 
   // boiii.exe saves under another name, so its choices are never overwritten
   assert(SAVED_OPTIONS_NAME == "clientLaunchOptions");
@@ -125,7 +124,7 @@ void test_edition() {
 void test_edition() {
   static_assert(!edition::IS_GUEST);
   static_assert(edition::REMOVED_OPTIONS.empty());
-  assert(LAUNCH_OPTIONS.size() == 12);
+  assert(LAUNCH_OPTIONS.size() == 11);
   assert(SAVED_OPTIONS_NAME == "launchOptions");
   const option_set advanced = options(
       {option::noconsole, option::fulllogs, option::console, option::cheats});

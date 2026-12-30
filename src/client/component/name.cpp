@@ -7,7 +7,6 @@
 #include "network.hpp"
 #include "party.hpp"
 #include "scheduler.hpp"
-#include "steam_proxy.hpp"
 #include "toast.hpp"
 #include <game/utils.hpp>
 
@@ -68,8 +67,6 @@ void update_player_name(const std::string &new_name) {
 void load_player_name() {
   std::string name =
       sanitize_name(utils::properties::load("playerName").value_or(""));
-  if (name.empty())
-    name = sanitize_name(steam_proxy::get_player_name());
   if (name.empty())
     name = sanitize_name(utils::nt::get_user_name());
   if (name.empty())

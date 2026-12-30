@@ -5,120 +5,113 @@
 
 namespace demonware {
 bool byte_buffer::read_bool(bool *output) {
-  if (!this->read_data_type(1))
-    return false;
-  return this->read(1, output);
+  return this->read_typed(1, 1, output);
 }
 
 bool byte_buffer::read_byte(char *output) {
-  if (!this->read_data_type(2))
-    return false;
-  return this->read(1, output);
+  return this->read_typed(2, 1, output);
 }
 
 bool byte_buffer::read_ubyte(unsigned char *output) {
-  if (!this->read_data_type(3))
-    return false;
-  return this->read(1, output);
+  return this->read_typed(3, 1, output);
 }
 
 bool byte_buffer::read_int16(short *output) {
-  if (!this->read_data_type(5))
-    return false;
-  return this->read(2, output);
+  return this->read_typed(5, 2, output);
 }
 
 bool byte_buffer::read_uint16(unsigned short *output) {
-  if (!this->read_data_type(6))
-    return false;
-  return this->read(2, output);
+  return this->read_typed(6, 2, output);
 }
 
 bool byte_buffer::read_int32(int *output) {
-  if (!this->read_data_type(7))
-    return false;
-  return this->read(4, output);
+  return this->read_typed(7, 4, output);
 }
 
 bool byte_buffer::read_uint32(unsigned int *output) {
-  if (!this->read_data_type(8))
-    return false;
-  return this->read(4, output);
+  return this->read_typed(8, 4, output);
 }
 
 bool byte_buffer::read_int64(__int64 *output) {
-  if (!this->read_data_type(9))
-    return false;
-  return this->read(8, output);
+  return this->read_typed(9, 8, output);
 }
 
 bool byte_buffer::read_uint64(unsigned __int64 *output) {
-  if (!this->read_data_type(10))
-    return false;
-  return this->read(8, output);
+  return this->read_typed(10, 8, output);
 }
 
 bool byte_buffer::read_float(float *output) {
-  if (!this->read_data_type(13))
-    return false;
-  return this->read(4, output);
+  return this->read_typed(13, 4, output);
+}
+
+// The value is 0 if it can't be read, so that callers never use what happened
+// to be in memory
+bool byte_buffer::read_typed(const char type, const int bytes, void *output) {
+  std::memset(output, 0, static_cast<size_t>(bytes));
+  return this->read_data_type(type) && this->read(bytes, output);
+}
+
+std::optional<std::string_view> byte_buffer::read_text() {
+  if (!this->read_data_type(16))
+    return std::nullopt;
+
+  const std::string_view rest =
+      std::string_view(this->buffer_).substr(this->current_byte_);
+  const size_t length = rest.find('\0');
+  if (length == std::string_view::npos)
+    return std::nullopt;
+
+  this->current_byte_ += length + 1;
+  return rest.substr(0, length);
 }
 
 bool byte_buffer::read_string(std::string *output) {
-  char *out_data;
-  if (this->read_string(&out_data)) {
-    output->clear();
-    output->append(out_data);
-    return true;
-  }
-
-  return false;
-}
-
-bool byte_buffer::read_string(char **output) {
-  if (!this->read_data_type(16))
+  output->clear();
+  const std::optional<std::string_view> text = this->read_text();
+  if (!text)
     return false;
 
-  *output = this->buffer_.data() + this->current_byte_;
-  this->current_byte_ += strlen(*output) + 1;
-
+  output->assign(*text);
   return true;
 }
 
 bool byte_buffer::read_string(char *output, const int length) {
-  if (!this->read_data_type(16))
+  if (length <= 0)
     return false;
 
-  utils::string::copy(output, static_cast<size_t>(length),
-                      this->buffer_.data() + this->current_byte_);
-  this->current_byte_ += strlen(output) + 1;
+  output[0] = '\0';
+  const std::optional<std::string_view> text = this->read_text();
+  if (!text)
+    return false;
 
+  // The view ends in a terminator inside the buffer
+  utils::string::copy(output, static_cast<size_t>(length), text->data());
   return true;
 }
 
 bool byte_buffer::read_blob(std::string *output) {
-  char *out_data;
+  output->clear();
+  char *data;
   int length;
-  if (this->read_blob(&out_data, &length)) {
-    output->clear();
-    output->append(out_data, length);
-    return true;
-  }
+  if (!this->read_blob(&data, &length))
+    return false;
 
-  return false;
+  output->assign(data, static_cast<size_t>(length));
+  return true;
 }
 
 bool byte_buffer::read_blob(char **output, int *length) {
-  if (!this->read_data_type(0x13)) {
+  *output = nullptr;
+  *length = 0;
+
+  uint32_t size;
+  if (!this->read_data_type(0x13) || !this->read_uint32(&size) ||
+      size > this->buffer_.size() - this->current_byte_ || size > INT_MAX) {
     return false;
   }
 
-  unsigned int size;
-  this->read_uint32(&size);
-
   *output = this->buffer_.data() + this->current_byte_;
   *length = static_cast<int>(size);
-
   this->current_byte_ += size;
 
   return true;
@@ -129,8 +122,7 @@ bool byte_buffer::read_data_type(const char expected) {
     return true;
 
   char type;
-  this->read(1, &type);
-  return type == expected;
+  return this->read(1, &type) && type == expected;
 }
 
 bool byte_buffer::read_array_header(const unsigned char expected,
@@ -149,13 +141,15 @@ bool byte_buffer::read_array_header(const unsigned char expected,
     return false;
 
   this->set_use_data_types(false);
-  this->read_uint32(&el_count);
+  const bool has_count = this->read_uint32(&el_count);
   this->set_use_data_types(true);
+  if (!has_count)
+    return false;
 
   if (element_count)
     *element_count = el_count;
   if (element_size)
-    *element_size = array_size / el_count;
+    *element_size = el_count ? array_size / el_count : 0;
 
   return true;
 }
@@ -255,7 +249,8 @@ bool byte_buffer::write_array_header(const unsigned char type,
 }
 
 bool byte_buffer::read(const int bytes, void *output) {
-  if (bytes + this->current_byte_ > this->buffer_.size())
+  if (bytes < 0 ||
+      static_cast<size_t>(bytes) > this->buffer_.size() - this->current_byte_)
     return false;
 
   std::memmove(output, this->buffer_.data() + this->current_byte_, bytes);

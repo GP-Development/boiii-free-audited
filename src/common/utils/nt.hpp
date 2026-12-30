@@ -13,8 +13,10 @@ namespace nt {
 
 class library final {
 public:
-  static library load(const char *name);
-  static library load(const std::string_view &name);
+  // Only looks in Windows' System32 folder, for a plain file name
+  static library load_system(const std::filesystem::path &name);
+  // Needs a full path. DLLs that this one needs may be in its own folder or in
+  // System32, nowhere else
   static library load(const std::filesystem::path &path);
   static library get_by_address(const void *address);
 
@@ -274,6 +276,11 @@ registry_key open_or_create_registry_key(HKEY base,
                                          const std::string_view &input);
 
 const library &ntdll();
+// From now on Windows looks for a DLL without a full path only in System32, and
+// not in the game folder, the current folder or PATH, where another program
+// could have put one with the same name
+void restrict_dll_search();
+
 bool is_wine();
 bool is_shutdown_in_progress();
 

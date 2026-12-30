@@ -9,6 +9,7 @@
 #include <loader/component_loader.hpp>
 
 #include <edition.hpp>
+#include <utils/content_id.hpp>
 #include <utils/io.hpp>
 #include <utils/string.hpp>
 #include <utils/trust_file.hpp>
@@ -27,10 +28,11 @@ std::mutex trust_mutex;
 std::map<std::vector<std::filesystem::path>,
          std::vector<utils::folder_hash::folder>>
     trusted_content;
-// Untrusted code shares its Lua state, loaded files and memory with whatever is
-// loaded after it, so neither of these is ever reset
+// Never reset: scripts that were found untrusted while they were loaded share
+// their Lua state and memory with whatever is loaded after them
 bool blocked = false;
-bool powers_used = false;
+// Since the last mod or map was loaded
+bool loose_lua_checked = false;
 std::atomic<bool> last_load_refused = false;
 
 std::filesystem::path content_root(std::filesystem::path folder) {
@@ -151,7 +153,7 @@ bool matches_trust_file(const content &target,
     }
     folders.push_back(std::move(*folder));
   }
-  return !has_loose_lua(reason);
+  return true;
 }
 
 // Compares names, sizes and dates only, which is quick enough to repeat
@@ -172,7 +174,13 @@ bool still_unchanged(const std::vector<utils::folder_hash::folder> &folders,
       return false;
     }
   }
-  return !has_loose_lua(reason);
+  return true;
+}
+
+std::string for_this_edition(const std::string &reason) {
+  return edition::IS_GUEST ? utils::string::replace(reason, " is not allowed",
+                                                    " can't be used")
+                           : reason;
 }
 
 void block(const content &target, const std::string &reason) {
@@ -188,38 +196,30 @@ void block(const content &target, const std::string &reason) {
             "access, programs and DLLs until the game restarts.\n"
           : "[Lua] '%s' is not trusted: %s. File access, programs and DLLs "
             "stay blocked for all mods and maps until the game restarts.\n",
-      target.id.c_str(),
-      edition::IS_GUEST
-          ? utils::string::replace(reason, " is not allowed", " can't be used")
-                .c_str()
-          : reason.c_str());
+      target.id.c_str(), for_this_edition(reason).c_str());
 }
 
-// Blocks everything if the content is not trusted. `recheck` looks at the disk
-// again even if the content was found trusted before.
-verdict judge(const content &target, const bool recheck) {
+// `recheck` looks at the disk again even if the content was found trusted
+// before
+verdict judge(const content &target, const bool recheck, std::string &reason) {
   if (target.folders.empty()) {
     return verdict::nothing_on_disk;
   }
-  if (blocked) {
-    return verdict::untrusted; // Nothing can unlock any more, so don't hash
-  }
 
-  std::string reason;
   const auto known = trusted_content.find(target.folders);
   if (known != trusted_content.end()) {
     if (!recheck || still_unchanged(known->second, reason)) {
       return verdict::trusted;
     }
     trusted_content.erase(known);
-  } else {
-    std::vector<utils::folder_hash::folder> folders;
-    if (matches_trust_file(target, folders, reason)) {
-      trusted_content.emplace(target.folders, std::move(folders));
-      return verdict::trusted;
-    }
+    return verdict::untrusted;
   }
-  block(target, reason);
+
+  std::vector<utils::folder_hash::folder> folders;
+  if (matches_trust_file(target, folders, reason)) {
+    trusted_content.emplace(target.folders, std::move(folders));
+    return verdict::trusted;
+  }
   return verdict::untrusted;
 }
 
@@ -229,8 +229,13 @@ bool loaded_content_is_trusted(const bool recheck) {
     if (target.id.empty()) {
       continue;
     }
-    switch (judge(target, recheck)) {
+    std::string reason;
+    switch (judge(target, recheck, reason)) {
     case verdict::trusted:
+      if ((recheck || !loose_lua_checked) && has_loose_lua(reason)) {
+        block(target, reason);
+        return false;
+      }
       any = true;
       break;
     case verdict::nothing_on_disk:
@@ -240,10 +245,12 @@ bool loaded_content_is_trusted(const bool recheck) {
       }
       break;
     default:
+      block(target, reason);
       return false;
     }
   }
-  return any && !blocked;
+  loose_lua_checked = any;
+  return any;
 }
 
 void check_before_scripts_run(game::lua::hks::lua_State *) {
@@ -253,14 +260,15 @@ void check_before_scripts_run(game::lua::hks::lua_State *) {
   }
 }
 
-void announce_refusal(const std::string &id) {
+void announce_refusal(const std::string &id, const std::string &reason) {
   const std::string message =
-      "'" + id +
-      "' was not loaded. Trusted code has already run, and something that is "
-      "not trusted must not run after it. Restart the game to play it.";
+      "'" + utils::content_id::display(id) +
+      "' was not loaded, because you have not trusted it: " +
+      for_this_edition(reason) +
+      ". A mod or map can take over your PC, so check who made it, then add "
+      "it with scripts/trust_mod.py. See docs/trusting-mods.md.";
   game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
-                        game::consoleLabel_e::DEFAULT, "[Lua] %s\n",
-                        message.c_str());
+                        game::consoleLabel_e::DEFAULT, "%s\n", message.c_str());
   if (game::is_client()) {
     scheduler::once(
         [message] {
@@ -279,12 +287,14 @@ bool allow_load(const game::ZoneType type, const game::ugc::UGCItem *item) {
   }
 
   std::scoped_lock lock(trust_mutex);
+  loose_lua_checked = false;
   const content target = describe(type, *item);
-  if (judge(target, true) != verdict::untrusted || !powers_used) {
+  std::string reason;
+  if (judge(target, true, reason) != verdict::untrusted) {
     return true;
   }
   last_load_refused = true;
-  announce_refusal(target.id);
+  announce_refusal(target.id, reason);
   return false;
 }
 
@@ -292,11 +302,7 @@ bool load_refused() { return last_load_refused; }
 
 bool lua_unlocked() {
   std::scoped_lock lock(trust_mutex);
-  if (blocked || !loaded_content_is_trusted(false)) {
-    return false;
-  }
-  powers_used = true;
-  return true;
+  return !blocked && loaded_content_is_trusted(false);
 }
 
 std::optional<approved_dll> approve_dll(const std::filesystem::path &path,

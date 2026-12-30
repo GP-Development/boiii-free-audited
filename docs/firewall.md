@@ -6,8 +6,11 @@ layer, and what the network password does and does not protect.
 
 ## What the game refuses
 
-Every address is checked where packets are sent and received
-(`src/client/component/lan_socket.cpp`). Only these are allowed:
+Every address is checked where packets are sent and received, in two places.
+`src/client/component/lan_socket.cpp` covers the game itself.
+`src/client/component/network_guard.cpp` changes Windows' own network functions
+inside the game's process, so other DLLs in it, such as a mod's, get the same
+answer. Only these are allowed:
 
 - `10.0.0.0/8`
 - `172.16.0.0/12`
@@ -18,6 +21,16 @@ Every address is checked where packets are sent and received
 Anything else is dropped silently, including VPN addresses such as Tailscale's
 `100.64.0.0/10`. The game can broadcast to the local network to find hosts, but
 never accepts a packet that claims to come from the broadcast address.
+
+Web requests through Windows (WinHTTP, WinINet and URLMon) are refused entirely.
+If the game can use a Windows network function that nobody has looked at yet,
+the console names it when the game starts:
+`The game can use ... which has no check of its own`.
+
+A DLL that is written to avoid these checks still can, because it runs with the
+same rights as the game. A path such as `\\server\share` is opened by Windows
+and not by the game, so the checks don't see that either. The firewall rules
+below cover both.
 
 The check goes by the sender's address. It cannot tell a real local address from
 a forged one, or your own network from a stranger's. On public Wi-Fi everyone
@@ -137,8 +150,29 @@ New-NetFirewallRule -DisplayName "BOIII block internet out" -Direction Outbound 
 ```
 
 It only covers the program in `$exe`. Steam is a separate program and keeps its
-own access. The engine looks up no host names, see
+own access. The game never talks to it. The engine looks up no host names, see
 [Host names](technical/protocol/lobby.md#host-names).
+
+### 4. Keep Windows file sharing off the internet
+
+When any program opens a path such as `\\server\share`, Windows itself connects
+to that server and offers it your login data. The rules above only cover the
+game, so this one covers the whole PC. File sharing on your own network keeps
+working:
+
+```powershell
+New-NetFirewallRule -DisplayName "BOIII block internet file sharing" -Direction Outbound -Protocol TCP -RemotePort 139, 445 -Profile Any -Action Block -RemoteAddress @(
+  "1.0.0.0-9.255.255.255",
+  "11.0.0.0-126.255.255.255",
+  "128.0.0.0-169.253.255.255",
+  "169.255.0.0-172.15.255.255",
+  "172.32.0.0-192.167.255.255",
+  "192.169.0.0-223.255.255.255",
+  "2000::/3"
+)
+```
+
+Leave it out if you use a file server on the internet, such as Azure Files.
 
 ### Checking and removing the rules
 
@@ -147,6 +181,7 @@ Get-NetFirewallRule -DisplayName "BOIII*"
 
 Remove-NetFirewallRule -DisplayName "BOIII LAN in"
 Remove-NetFirewallRule -DisplayName "BOIII block internet out"
+Remove-NetFirewallRule -DisplayName "BOIII block internet file sharing"
 ```
 
 The game no longer asks the router to open a port. If yours still forwards one

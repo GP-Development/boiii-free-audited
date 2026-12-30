@@ -179,7 +179,7 @@ void bdStorage::upload_files(service_server *server,
 
   service_reply reply = server->create_reply(this->task_id());
 
-  for (uint32_t i = 0; i < numfiles; i++) {
+  for (uint32_t i = 0; i < numfiles && buffer->has_more_data(); i++) {
     std::string filename, data;
     uint32_t unk;
     bool priv;
@@ -226,7 +226,7 @@ void bdStorage::upload_files_new(service_server *server,
 
   service_reply reply = server->create_reply(this->task_id());
 
-  for (uint32_t i = 0; i < numfiles; i++) {
+  for (uint32_t i = 0; i < numfiles && buffer->has_more_data(); i++) {
     std::string filename, data;
     uint32_t version;
     bool priv;
@@ -268,7 +268,7 @@ void bdStorage::get_files(service_server *server, byte_buffer *buffer) const {
 
   std::vector<std::pair<uint64_t, std::string>> user_ctxs;
 
-  for (uint32_t i = 0u; i < count; i++) {
+  for (uint32_t i = 0u; i < count && buffer->has_more_data(); i++) {
     uint64_t user_id;
     std::string acc_type;
     buffer->read_uint64(&user_id);
@@ -281,7 +281,7 @@ void bdStorage::get_files(service_server *server, byte_buffer *buffer) const {
 
   std::vector<std::string> filenames;
 
-  for (uint32_t i = 0u; i < count; i++) {
+  for (uint32_t i = 0u; i < count && buffer->has_more_data(); i++) {
     std::string filename;
     buffer->read_string(&filename);
     filenames.push_back(std::move(filename));
