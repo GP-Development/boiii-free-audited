@@ -4,13 +4,14 @@
 
 #include <utils/folder_hash.hpp>
 
-// Decides whether Lua may use files, programs and DLLs. Only
-// content listed in %LOCALAPPDATA%\boiii\trusted_mods.txt may, and only the
-// owner edits that file: see docs/trusting-mods.md.
+// Decides which mods and custom maps are loaded at all. The engine's old code
+// reads their files with few checks, and their scripts can use files, programs
+// and DLLs, so loading one is like running a program. Only content listed in
+// %LOCALAPPDATA%\boiii\trusted_mods.txt is loaded, and only the owner edits
+// that file: see docs/trusting-mods.md.
 namespace content_trust {
 // Call before a mod or custom map is loaded; nullptr means none. False means it
-// must not be loaded: trusted code has already used its extra powers and what
-// it changed can only be undone by restarting the game.
+// must not be loaded because the owner hasn't trusted it; the player was told.
 bool allow_load(game::ZoneType type, const game::ugc::UGCItem *item);
 
 // True after allow_load last refused something

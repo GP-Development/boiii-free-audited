@@ -353,7 +353,11 @@ void join_lobby(const game::net::netadr_t &host,
   }
 
   if (!same_mod) {
-    workshop::setup_same_mod_as_host(game::LOCAL_CLIENT_0, usermap, host_mod);
+    if (!workshop::setup_same_mod_as_host(game::LOCAL_CLIENT_0, usermap,
+                                          host_mod)) {
+      game_join_fallback = {};
+      return;
+    }
     if (!on_server)
       scheduler::once([host] { connect_to(host); }, scheduler::pipeline::main,
                       3s);

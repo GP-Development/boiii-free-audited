@@ -244,11 +244,16 @@ add it to the shortcut that starts the game.
 > - The files are directly inside that folder. Copy them into
 >   `usermaps/[MAP_NAME]/zone/` or `mods/[MOD_NAME]/zone/`
 
+> [!WARNING]
+>
+> **Nothing is loaded until you trust it.** A mod or custom map can take over
+> your PC like a program can, so every PC refuses it until its owner has added
+> it: see [docs/trusting-mods.md](docs/trusting-mods.md).
+
 **Troubleshooting:**
 
-- If parts of a mod don't work, it may need file access or DLLs. These are
-  blocked unless you trust the mod: see
-  [docs/trusting-mods.md](docs/trusting-mods.md)
+- If a message says that you have not trusted a mod or map, follow
+  [docs/trusting-mods.md](docs/trusting-mods.md). An update needs a new entry
 - If a map doesn't load, verify the folder structure matches
   `[type]/[name]/zone/`
 - If joining a game stops with a message about a missing or different map or

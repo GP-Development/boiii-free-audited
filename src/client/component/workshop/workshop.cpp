@@ -862,7 +862,7 @@ void wait_for_mod_load() {
   }
 }
 
-void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
+bool setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
                             const std::string_view &usermap,
                             const std::string_view &mod, bool force_fs_reinit) {
   const std::string loaded_mod = game::ugc::UGC_ActiveMod_PublisherId();
@@ -880,18 +880,22 @@ void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
     const std::string target_str{target};
     game::ugc::UGC_LoadModByPublisherId_Impl(localClientNum, target_str.data(),
                                              fs_reinit_required);
+    if (content_trust::load_refused()) {
+      return false;
+    }
     if (fs_reinit_required) {
       wait_for_mod_load();
     }
   }
+  return true;
 }
 
 void com_error_missing_map_stub(const char *file, int line,
                                 game::errorParm code, const char *fmt, ...) {
   if (content_trust::load_refused()) {
     game::com::Com_Error_(file, line, code, "%s",
-                          "This map is not trusted, and trusted code has "
-                          "already run. Restart the game to play it.");
+                          "This map was not loaded, because you have not "
+                          "trusted it. See docs/trusting-mods.md.");
     return;
   }
 

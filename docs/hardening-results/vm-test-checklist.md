@@ -159,13 +159,13 @@ means a crash at startup.
 - [ ] B lacks the map. B gets a message that names it, and nothing is
       downloaded.
 - [ ] B has another version of the map. B gets a message about the versions.
-- [ ] An untrusted mod loads. If it uses files or DLLs, the console says that
-      they are blocked.
-- [ ] After following [trusting-mods.md](../trusting-mods.md), the same mod can
-      use them.
-- [ ] Change one byte in one of its files. The mod is untrusted again.
-- [ ] Load a trusted mod that uses its powers, then an untrusted one. The second
-      is refused until the game restarts.
+- [ ] Without a trust file, a mod, a map in `usermaps` and a Steam Workshop map
+      are all refused with a message that says how to trust them, from the menus
+      and when joining a host that runs one. The game stays usable afterwards.
+- [ ] After following [trusting-mods.md](../trusting-mods.md), each of them
+      loads, and a mod that uses files or DLLs can use them.
+- [ ] Change one byte in one of its files. The mod is refused again, and other
+      trusted ones still load.
 - [ ] Note every `Blocked a script's console command` line in the console, with
       the map it came from. These show whether the short list of allowed
       commands breaks a map you care about.
