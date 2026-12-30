@@ -5,9 +5,7 @@
 
 #include <utils/concurrency.hpp>
 #include <utils/hook.hpp>
-#include <utils/host_name.hpp>
 #include <utils/memory.hpp>
-#include <utils/printable.hpp>
 #include <utils/thread.hpp>
 
 #include <game/demonware/server_registry.hpp>
@@ -18,6 +16,7 @@
 
 #include "lan_socket.hpp"
 #include "localized_strings.hpp"
+#include "network_guard.hpp"
 
 #define TCP_BLOCKING true
 #define UDP_BLOCKING false
@@ -30,6 +29,10 @@ static utils::concurrency::container<std::unordered_map<SOCKET, bool>>
     blocking_sockets{};
 static utils::concurrency::container<std::unordered_map<SOCKET, tcp_server *>>
     socket_map{};
+using network_guard::is_local_name;
+using network_guard::narrow;
+using network_guard::refuse_lookup;
+
 static server_registry<tcp_server> tcp_servers{};
 static server_registry<udp_server> udp_servers{};
 static std::unordered_map<void *, void *> original_imports{};
@@ -102,52 +105,6 @@ base_server *find_server(const char *name) {
     return server;
   }
   return udp_servers.find(name);
-}
-
-// Names Windows answers without asking a DNS server. Joining by IP and finding
-// our own LAN address need them.
-bool is_local_name(const char *name) {
-  if (!name || utils::host_name::is_ipv4(name)) {
-    return true;
-  }
-
-  char own_name[256]{};
-  if (gethostname(own_name, sizeof(own_name) - 1) != 0) {
-    own_name[0] = '\0';
-  }
-  return utils::host_name::is_this_pc(name, own_name);
-}
-
-// Every other name is answered with "host not found", so no lookup leaves this
-// PC
-void refuse_lookup(const std::string &name) {
-  static utils::concurrency::container<utils::host_name::refused_names> logged;
-
-  const std::string printable = utils::printable::text(name, 128);
-  using report = utils::host_name::refused_names::report;
-  switch (logged.access<report>([&](utils::host_name::refused_names &names) {
-    return names.add(printable);
-  })) {
-  case report::NAME:
-    printf("[ network ]: Refused to look up \"%s\"\n", printable.c_str());
-    break;
-  case report::LIMIT_REACHED:
-    printf("[ network ]: Further refused names are not logged\n");
-    break;
-  case report::NOTHING:
-    break;
-  }
-  WSASetLastError(WSAHOST_NOT_FOUND);
-}
-
-// Anything but ASCII becomes a question mark, so a wide name can't turn into
-// one of the local names on the way
-std::string narrow(const wchar_t *name) {
-  std::string result;
-  for (; name && *name; ++name) {
-    result += *name < 0x80 ? static_cast<char>(*name) : '?';
-  }
-  return result;
 }
 
 namespace io {

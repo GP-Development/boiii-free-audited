@@ -1,6 +1,7 @@
 #include <std_include.hpp>
 
 #include "lan_socket.hpp"
+#include "network_guard.hpp"
 
 #include <utils/lan_address.hpp>
 
@@ -40,6 +41,7 @@ int send_broadcast(const SOCKET s, const char *data, const int length,
   to.sin_family = AF_INET;
   to.sin_port = htons(port);
   to.sin_addr.s_addr = htonl(INADDR_BROADCAST);
+  const network_guard::broadcast_scope _;
   return sendto(s, data, length, 0, reinterpret_cast<const sockaddr *>(&to),
                 sizeof(to));
 }
