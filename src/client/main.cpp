@@ -42,9 +42,8 @@ bool restart_app_if_necessary_stub() {
   if (steam_path.empty() ||
       !utils::io::file_exists(steam_path + "/steam.exe")) {
     game::show_error(
-        "Steam must be installed for the game to run. Please install Steam!");
-    ShellExecuteA(nullptr, "open", "https://store.steampowered.com/about/",
-                  nullptr, nullptr, SW_SHOWNORMAL);
+        "Steam must be installed for the game to run. You can get it from "
+        "store.steampowered.com. BOIII doesn't open or download anything.");
     TerminateProcess(GetCurrentProcess(), 1);
   }
 
