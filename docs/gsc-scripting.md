@@ -279,6 +279,11 @@ printf("score = %d", self.score);
 
 All file helpers use paths relative to `boiii/scriptdata`.
 
+Scripts can only write data files: `.csv`, `.dat`, `.ini`, `.json`, `.log`,
+`.tsv`, `.txt` and `.xml`. One write can be up to 16 MB, and all writes together
+up to 512 MB until the game restarts. Anything else is refused, the function
+returns false, and the console says why.
+
 ## Text file helpers
 
 Available helpers:

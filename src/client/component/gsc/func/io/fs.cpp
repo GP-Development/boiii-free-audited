@@ -17,6 +17,8 @@
 
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
+#include <utils/printable.hpp>
+#include <utils/script_file.hpp>
 
 #include <rapidjson/writer.h>
 
@@ -38,6 +40,28 @@ const std::filesystem::path &scriptdata_path() {
   return result;
 }
 
+bool write_script_file(const std::string &path, const std::string &data,
+                       const bool append) {
+  static std::atomic<uint64_t> written{0};
+
+  const std::string_view reason = utils::script_file::refuse_write(
+      path, data.size(), written.load(std::memory_order_relaxed));
+  if (!reason.empty() || !is_safe_path(path)) {
+    printf("A script could not write '%s': %.*s\n",
+           utils::printable::text(path, 200).c_str(),
+           static_cast<int>(reason.size()), reason.data());
+    return false;
+  }
+
+  const std::filesystem::path full = resolve_path(path);
+  utils::io::create_directory(full.parent_path());
+  if (!utils::io::write_file(full, data, append)) {
+    return false;
+  }
+  written += data.size();
+  return true;
+}
+
 // =====================================================
 // File I/O builtins, paths relative to boiii/scriptdata/
 // =====================================================
@@ -46,17 +70,9 @@ void gscr_writefile(scriptInstance_t inst) {
   const char *path = Scr_GetString(inst, 0);
   const char *data = Scr_GetString(inst, 1);
 
-  if (path != nullptr && data != nullptr && is_safe_path(path)) {
-    const std::filesystem::path full = resolve_path(path);
-    const std::filesystem::path parent = full.parent_path();
-    if (!parent.empty()) {
-      utils::io::create_directory(parent);
-    }
-    bool append = Scr_GetBoolOptional(inst, 2, false);
-
-    qboolean result =
-        qboolean::from(utils::io::write_file(full.string(), data, append));
-    push(inst, result);
+  if (path != nullptr && data != nullptr) {
+    const bool append = Scr_GetBoolOptional(inst, 2, false);
+    push(inst, qboolean::from(write_script_file(path, data, append)));
   } else {
     push(inst, 0);
   }
@@ -78,13 +94,8 @@ void gscr_readfile(scriptInstance_t inst) {
 void gscr_appendfile(scriptInstance_t inst) {
   const char *path = Scr_GetString(inst, 0);
   const char *data = Scr_GetString(inst, 1);
-  if (path != nullptr && data != nullptr && is_safe_path(path)) {
-    const std::filesystem::path full = resolve_path(path);
-    const std::filesystem::path parent = full.parent_path();
-    if (!parent.empty()) {
-      utils::io::create_directory(parent);
-    }
-    push(inst, utils::io::write_file(full, data, true));
+  if (path != nullptr && data != nullptr) {
+    push(inst, write_script_file(path, data, true));
   } else {
     push(inst, 0);
   }

@@ -120,15 +120,8 @@ void gscr_jsonset(scriptInstance_t inst) {
 void gscr_jsondump(scriptInstance_t inst) {
   const char *path = Scr_GetString(inst, 0);
   const char *json_str = Scr_GetString(inst, 1);
-  if (!path || !json_str || !io::fs::is_safe_path(path)) {
-    push(inst, false);
-    return;
-  }
-  const std::filesystem::path full = io::fs::resolve_path(path);
-  const std::filesystem::path parent = full.parent_path();
-  if (!parent.empty())
-    utils::io::create_directory(parent);
-  push(inst, utils::io::write_file(full.string(), json_str));
+  push(inst,
+       path && json_str && io::fs::write_script_file(path, json_str, false));
 }
 
 struct component final : generic_component {
