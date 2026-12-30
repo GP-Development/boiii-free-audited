@@ -895,8 +895,15 @@ void WINAPI set_unhandled_exception_filter_stub(LPTOP_LEVEL_EXCEPTION_FILTER) {
   STARTUPINFOW startup_info{};
   startup_info.cb = sizeof(startup_info);
   PROCESS_INFORMATION process_info{};
-  if (CreateProcessW(nullptr, GetCommandLineW(), nullptr, nullptr, FALSE, 0,
-                     nullptr, nullptr, &startup_info, &process_info)) {
+  // The full path, or Windows would look for the program by the name that was
+  // typed. The command line has to be writable
+  const std::wstring program =
+      utils::nt::library::get_by_address(&restart_game).get_path().wstring();
+  std::wstring command_line = GetCommandLineW();
+  if (!program.empty() &&
+      CreateProcessW(program.c_str(), command_line.data(), nullptr, nullptr,
+                     FALSE, 0, nullptr, nullptr, &startup_info,
+                     &process_info)) {
     CloseHandle(process_info.hThread);
     CloseHandle(process_info.hProcess);
   }
@@ -940,7 +947,8 @@ struct component final : generic_component {
     set_filter(exception_filter);
     utils::hook::jump(set_filter, set_unhandled_exception_filter_stub);
 
-    const utils::nt::library dbghelp = utils::nt::library::load("dbghelp.dll");
+    const utils::nt::library dbghelp =
+        utils::nt::library::load_system("dbghelp.dll");
     if (dbghelp) {
       mini_dump_write_dump_hook.create(
           dbghelp.get_proc<decltype(mini_dump_write_dump_stub) *>(

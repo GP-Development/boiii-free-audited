@@ -434,6 +434,13 @@ bool resolve_game_path() {
 
 int main(int argc, char *argv[]) {
   FARPROC entry_point{};
+  try {
+    utils::nt::restrict_dll_search();
+  } catch (const std::exception &e) {
+    game::show_error(e.what());
+    return 1;
+  }
+
   srand(static_cast<uint32_t>(time(nullptr)) ^
         ~(GetTickCount() * GetCurrentProcessId()));
 

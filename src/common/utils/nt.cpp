@@ -5,14 +5,25 @@
 #include "string.hpp"
 
 namespace utils::nt {
-library library::load(const char *name) { return library(LoadLibraryA(name)); }
-
-library library::load(const std::string_view &name) {
-  return load(name.data());
+library library::load_system(const std::filesystem::path &name) {
+  return library(
+      LoadLibraryExW(name.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
 }
 
 library library::load(const std::filesystem::path &path) {
-  return load(std::string_view(path.generic_string()));
+  if (!path.is_absolute()) {
+    return library(static_cast<HMODULE>(nullptr));
+  }
+  return library(LoadLibraryExW(path.c_str(), nullptr,
+                                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32));
+}
+
+void restrict_dll_search() {
+  SetDllDirectoryW(L"");
+  if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+    throw std::runtime_error("Windows refused to restrict the DLL search");
+  }
 }
 
 library library::get_by_address(const void *address) {

@@ -58,9 +58,10 @@ means a crash at startup.
       PNG with the right picture and colors for each installed official map. The
       launcher then shows them. The next start saves nothing.
 - [ ] Delete `cache\official_previews` and repeat that with DXVK's `d3d11.dll`
-      next to the game's exe, with ReShade, and with the Steam overlay on. The
-      game must not crash. The console may say that it could not save pictures,
-      or that the game has none loaded, but every PNG it does save is right.
+      next to the game's exe and with ReShade. Neither is loaded any more, as
+      system DLLs only come from Windows' own folder. The game must not crash.
+      The console may say that it could not save pictures, or that the game has
+      none loaded, but every PNG it does save is right.
 - [ ] An added map in a folder named `usermaps\zm_zod` with its own picture does
       not change the picture of Shadows of Evil.
 - [ ] Copy a mod to `mods\copycat`, give it another picture, and set the

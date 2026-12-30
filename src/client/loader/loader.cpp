@@ -4,12 +4,67 @@
 #include "tls.hpp"
 
 #include <utils/hook.hpp>
+#include <utils/safe_path.hpp>
 #include <utils/string.hpp>
 
 namespace loader {
 namespace {
 template <typename T> T offset_pointer(void *data, const ptrdiff_t offset) {
   return reinterpret_cast<T>(reinterpret_cast<uintptr_t>(data) + offset);
+}
+
+// The game's own DLLs are next to its exe. Windows' version wins if both exist,
+// so a file dropped into the game folder can't take the place of a system DLL
+HMODULE load_game_library(std::filesystem::path name) {
+  const std::filesystem::path folder = std::filesystem::current_path();
+  if (!name.has_extension()) {
+    name += ".dll";
+  }
+  if (!name.has_parent_path()) {
+    if (const HMODULE system = utils::nt::library::load_system(name)) {
+      return system;
+    }
+  }
+  if (!utils::safe_path::is_local(name.native())) {
+    SetLastError(ERROR_BAD_PATHNAME);
+    return nullptr;
+  }
+  return utils::nt::library::load((folder / name).lexically_normal());
+}
+
+HMODULE WINAPI load_library_a_stub(const char *name) {
+  return name ? load_game_library(name) : nullptr;
+}
+
+HMODULE WINAPI load_library_w_stub(const wchar_t *name) {
+  return name ? load_game_library(name) : nullptr;
+}
+
+HMODULE WINAPI load_library_ex_a_stub(const char *name, const HANDLE file,
+                                      const DWORD flags) {
+  return flags ? LoadLibraryExA(name, file, flags) : load_library_a_stub(name);
+}
+
+HMODULE WINAPI load_library_ex_w_stub(const wchar_t *name, const HANDLE file,
+                                      const DWORD flags) {
+  return flags ? LoadLibraryExW(name, file, flags) : load_library_w_stub(name);
+}
+
+// The engine loads some of its DLLs while it runs, by name
+FARPROC replace_library_loader(const FARPROC function) {
+  const std::pair<const char *, void *> replacements[] = {
+      {"LoadLibraryA", reinterpret_cast<void *>(load_library_a_stub)},
+      {"LoadLibraryW", reinterpret_cast<void *>(load_library_w_stub)},
+      {"LoadLibraryExA", reinterpret_cast<void *>(load_library_ex_a_stub)},
+      {"LoadLibraryExW", reinterpret_cast<void *>(load_library_ex_w_stub)},
+  };
+  static const HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
+  for (const auto &[name, replacement] : replacements) {
+    if (function == GetProcAddress(kernel32, name)) {
+      return reinterpret_cast<FARPROC>(replacement);
+    }
+  }
+  return function;
 }
 
 void load_imports(const utils::nt::library &target) {
@@ -48,8 +103,7 @@ void load_imports(const utils::nt::library &target) {
         function_procname = function_name.data();
       }
 
-      const utils::nt::library library =
-          utils::nt::library::load(std::string_view(name));
+      const utils::nt::library library(load_game_library(name));
       if (library) {
         function = GetProcAddress(library, function_procname);
       }
@@ -60,8 +114,9 @@ void load_imports(const utils::nt::library &target) {
                               function_name.data(), name.data()));
       }
 
-      utils::hook::set(address_table_entry,
-                       reinterpret_cast<uintptr_t>(function));
+      utils::hook::set(
+          address_table_entry,
+          reinterpret_cast<uintptr_t>(replace_library_loader(function)));
 
       name_table_entry++;
       address_table_entry++;
@@ -171,7 +226,9 @@ void load_tls(const utils::nt::library &target) {
 } // namespace
 
 utils::nt::library load_binary(const std::string_view &filename) {
-  const utils::nt::library target = utils::nt::library::load(filename);
+  // A full path, or Windows would search for the file by its name
+  const utils::nt::library target =
+      utils::nt::library::load(std::filesystem::current_path() / filename);
   if (!target) {
     throw std::runtime_error{"Failed to map: " + std::string(filename)};
   }

@@ -1644,7 +1644,7 @@ DWORD WINAPI mod_get_module_file_name_a(HMODULE module, LPSTR buffer,
 }
 
 void patch_mod_module(const std::filesystem::path &path) {
-  const utils::nt::library mod(LoadLibraryW(path.wstring().c_str()));
+  const utils::nt::library mod = utils::nt::library::load(path);
   if (!mod) {
     return;
   }

@@ -768,11 +768,13 @@ local function game_project(name, target)
   links({ "common" })
 
   dependencies.imports()
+  -- The second linker option makes Windows look for the DLLs this program needs
+  -- only in System32, never next to the program or in the current folder.
   filter("toolset:msc*")
-  linkoptions({ "/base:0x170000000" })
+  linkoptions({ "/base:0x170000000", "/DEPENDENTLOADFLAG:0x800" })
   filter({})
   filter("toolset:not msc*")
-  linkoptions({ "-Wl,/base:0x170000000" })
+  linkoptions({ "-Wl,/base:0x170000000", "-Wl,/dependentloadflag:0x800" })
   filter({})
 end
 
