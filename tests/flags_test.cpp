@@ -24,7 +24,7 @@ int main() {
       "-fulllogs", "--nologs", "-headless", "-dedicated",
       // Neither edition removes these
       "+set", "sv_cheats", "1", "+exec", "console", "-nointro", "--safe",
-      "-unknown", "-script-debug", "-xpbar"};
+      "-unknown", "-script-debug", "-xpbar", "-allow-no-steam"};
   if (edition::IS_GUEST) {
     // Other spellings, and repeated ones
     arguments.insert(arguments.end(),
@@ -42,6 +42,8 @@ int main() {
   assert(has_flag("safe"));
   assert(has_flag("script-debug"));
   assert(has_flag("xpbar"));
+  assert(has_flag("allow-no-steam"));
+  assert(!has_flag("nosteam"));
   const std::string help =
       utils::flags::program.help().str() + utils::flags::program.usage();
   assert(help.find("-nointro") != std::string::npos);

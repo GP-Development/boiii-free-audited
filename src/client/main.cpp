@@ -43,10 +43,19 @@ bool restart_app_if_necessary_stub() {
   const std::string steam_path = steam::SteamAPI_GetSteamInstallPath();
   if (steam_path.empty() ||
       !utils::io::file_exists(steam_path + "/steam.exe")) {
+    if (!utils::flags::has_flag("allow-no-steam")) {
+      game::show_error(
+          "Steam must be installed for the game to run. You can get it from "
+          "store.steampowered.com. BOIII doesn't open or download anything.");
+      TerminateProcess(GetCurrentProcess(), 1);
+    }
+
     game::show_error(
-        "Steam must be installed for the game to run. You can get it from "
-        "store.steampowered.com. BOIII doesn't open or download anything.");
-    TerminateProcess(GetCurrentProcess(), 1);
+        "Steam was not found. The game will start anyway, because of "
+        "-allow-no-steam.\n\n"
+        "This is untested: the game may crash, now or later. If it does, "
+        "install Steam and remove the option.",
+        "BOIII warning");
   }
 
   patch_steam_import("SteamAPI_Shutdown", steam::SteamAPI_Shutdown);

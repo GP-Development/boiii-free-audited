@@ -107,6 +107,11 @@ int32_t parse_flags(int argc, char *argv[],
       .help("Does nothing: the game never connects to Steam")
       .default_value(false)
       .implicit_value(true);
+  program.add_argument("-allow-no-steam", "--allow-no-steam")
+      .help("Only warn, instead of stopping, when Steam is not installed. "
+            "Untested: the game may crash")
+      .default_value(false)
+      .implicit_value(true);
   program.add_argument("-nointro", "--nointro")
       .help("Skip intro videos")
       .default_value(false)
