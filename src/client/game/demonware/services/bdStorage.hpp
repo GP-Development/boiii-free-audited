@@ -2,6 +2,9 @@
 
 #include "game/demonware/service.hpp"
 
+#include <utils/printable.hpp>
+#include <utils/safe_path.hpp>
+
 namespace demonware {
 class bdStorage final : public service {
 public:
@@ -27,9 +30,14 @@ private:
   void get_user_file_list(service_server *server, byte_buffer *buffer) const;
 
   static constexpr std::string_view BOIII_USER_DIRECTORY = "boiii_players/user";
+  // Throws if the name would lead out of the folder
   inline static std::filesystem::path
-  get_user_file_path(const std::filesystem::path &name) {
-    return BOIII_USER_DIRECTORY / name;
+  get_user_file_path(const std::string &name) {
+    if (!utils::safe_path::is_inside(name)) {
+      throw std::runtime_error("refused the file name '" +
+                               utils::printable::text(name, 128) + "'");
+    }
+    return std::filesystem::path(BOIII_USER_DIRECTORY) / name;
   }
 };
 } // namespace demonware
