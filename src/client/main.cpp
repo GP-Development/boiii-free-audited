@@ -238,25 +238,6 @@ FARPROC load_process(const std::string &procname) {
                                    proc.get_relative_entry_point());
 }
 
-bool handle_process_runner() {
-  const char *const command = "-proc ";
-  const char *parent_proc = strstr(GetCommandLineA(), command);
-
-  if (parent_proc != nullptr) {
-    const uint32_t pid =
-        static_cast<uint32_t>(atoi(parent_proc + strlen(command)));
-    const utils::nt::handle<> process_handle =
-        OpenProcess(SYNCHRONIZE, FALSE, pid);
-    if (process_handle) {
-      WaitForSingleObject(process_handle, INFINITE);
-    }
-
-    return true;
-  }
-
-  return false;
-}
-
 void enable_dpi_awareness() {
   const utils::nt::library user32{"user32.dll"};
 
@@ -453,10 +434,6 @@ bool resolve_game_path() {
 } // namespace
 
 int main(int argc, char *argv[]) {
-  if (handle_process_runner()) {
-    return 0;
-  }
-
   FARPROC entry_point{};
   srand(static_cast<uint32_t>(time(nullptr)) ^
         ~(GetTickCount() * GetCurrentProcessId()));

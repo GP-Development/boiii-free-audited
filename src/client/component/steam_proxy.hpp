@@ -1,11 +1,9 @@
 #pragma once
 
-#include <utils/nt.hpp>
-
+// Stands in for the Steam client. The game never loads Steam's DLLs or talks to
+// the Steam client, which has its own internet connection. It only finds the
+// Workshop items that Steam has already downloaded, by looking at the folders
 namespace steam_proxy {
-const utils::nt::library &get_overlay_module();
-const char *get_player_name();
-
 struct subscribed_item {
   bool available;
   std::string path;
@@ -16,13 +14,7 @@ struct subscribed_item {
 
 using subscribed_item_map = std::unordered_map<uint64_t, subscribed_item>;
 
-void initialize();
-void create_ugc();
-
 void update_subscribed_items();
 void access_subscribed_items(
     const std::function<void(const subscribed_item_map &)> &callback);
-
-bool set_rich_presence(const std::string &key, const std::string &value);
-void clear_rich_presence();
 } // namespace steam_proxy

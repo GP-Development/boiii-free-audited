@@ -205,8 +205,10 @@ add it to the shortcut that starts the game.
 > **Default Workshop Location (Steam):**
 > `C:/Program Files (x86)/Steam/steamapps/workshop/content/311210/`
 >
-> BOIII finds what the Steam client downloads there. It downloads nothing
-> itself, and a host can't send you maps or mods.
+> BOIII finds what the Steam client downloads there, by looking at Steam's
+> folders. It never connects to Steam, so there is no overlay, and friends don't
+> see what you play. It downloads nothing itself, and a host can't send you maps
+> or mods.
 
 **Installation Steps:**
 
@@ -264,7 +266,6 @@ dedicated servers.
 | Argument              | Description                                                                                                                                                                                                                                  |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-dedicated`          | Launch as a dedicated server.                                                                                                                                                                                                                |
-| `-nosteam`            | Bypass Steam entirely.                                                                                                                                                                                                                       |
 | `-nointro`            | Skip intro videos.                                                                                                                                                                                                                           |
 | `-windowed`           | Launch in windowed mode.                                                                                                                                                                                                                     |
 | `-borderless`         | Launch in borderless fullscreen mode.                                                                                                                                                                                                        |

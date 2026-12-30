@@ -150,7 +150,7 @@ New-NetFirewallRule -DisplayName "BOIII block internet out" -Direction Outbound 
 ```
 
 It only covers the program in `$exe`. Steam is a separate program and keeps its
-own access. The engine looks up no host names, see
+own access. The game never talks to it. The engine looks up no host names, see
 [Host names](technical/protocol/lobby.md#host-names).
 
 ### 4. Keep Windows file sharing off the internet

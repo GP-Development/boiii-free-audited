@@ -4,7 +4,6 @@
 
 #include "component/chat.hpp"
 #include "component/name.hpp"
-#include "component/steam_proxy.hpp"
 
 namespace steam {
 const char *friends::GetPersonaName() { return name::get_player_name(); }
@@ -116,12 +115,10 @@ steam_id friends::GetClanOfficerByIndex(steam_id steamIDClan, int iOfficer) {
 int friends::GetUserRestrictions() { return 0; }
 
 bool friends::SetRichPresence(const char *pchKey, const char *pchValue) {
-  steam_proxy::set_rich_presence(pchKey ? pchKey : "",
-                                 pchValue ? pchValue : "");
   return true;
 }
 
-void friends::ClearRichPresence() { steam_proxy::clear_rich_presence(); }
+void friends::ClearRichPresence() {}
 
 const char *friends::GetFriendRichPresence(steam_id steamIDFriend,
                                            const char *pchKey) {

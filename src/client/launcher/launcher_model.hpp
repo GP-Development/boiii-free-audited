@@ -37,7 +37,6 @@ enum class option : uint8_t {
   ultrawide,
   nouiscripts,
   safe,
-  nosteam,
 #ifndef BOIII_GUEST
   noconsole,
   fulllogs,
@@ -66,7 +65,6 @@ inline constexpr std::array<option_info, static_cast<size_t>(option::count)>
         {option::ultrawide, "ultrawide", "uw"},
         {option::nouiscripts, "nouiscripts", {}},
         {option::safe, "safe", {}},
-        {option::nosteam, "nosteam", {}},
 #ifndef BOIII_GUEST
         {option::noconsole, "noconsole", {}},
         {option::fulllogs, "fulllogs", {}},

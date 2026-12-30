@@ -35,13 +35,7 @@ unsigned char utils::GetCurrentBatteryPower() { return 255; }
 
 unsigned int utils::GetAppID() { return 311210; }
 
-void utils::SetOverlayNotificationPosition(int eNotificationPosition) {
-  // const auto& overlay = steam_proxy::get_overlay_module();
-  // if (overlay)
-  //{
-  //	overlay.invoke<void>("SetNotificationPosition", eNotificationPosition);
-  // }
-}
+void utils::SetOverlayNotificationPosition(int eNotificationPosition) {}
 
 bool utils::IsAPICallCompleted(unsigned long long hSteamAPICall,
                                bool *pbFailed) {
