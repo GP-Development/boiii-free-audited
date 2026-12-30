@@ -546,7 +546,13 @@ void handle_connect_packet_fragment(const game::net::netadr_t &target,
     if (game::fragment_handler::handle(target, buffer, final_packet)) {
       scheduler::once(
           [t = target, p = std::move(final_packet), client_num = client_num] {
-            dispatch_connect_packet(t, p, client_num);
+            // Anyone on the network can send this, and reading past the end of
+            // a cut-off packet throws
+            try {
+              dispatch_connect_packet(t, p, client_num);
+            } catch (const std::exception &e) {
+              printf("Refused a malformed connect packet: %s\n", e.what());
+            }
           },
           scheduler::pipeline::server);
     }
