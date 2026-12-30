@@ -286,7 +286,7 @@ std::string clean_description(const std::string_view &text) {
 void load_workshop_data(game::ugc::UGCItem *item) {
   const char *base_path = item->absolutePathZoneFiles;
   const char *path = utils::string::va("%s/workshop.json", base_path);
-  const std::string json_str = utils::io::read_file(path);
+  const std::string json_str = utils::io::read_small_file(path);
 
   if (json_str.empty()) {
     return;
@@ -464,7 +464,7 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
       continue;
     }
 
-    const std::string json_data = utils::io::read_file(workshop_json.string());
+    const std::string json_data = utils::io::read_small_file(workshop_json);
 
     rapidjson::Document doc;
     const rapidjson::ParseResult parse_result = doc.Parse(json_data.c_str());

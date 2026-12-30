@@ -71,6 +71,13 @@ std::string read_file(const std::filesystem::path &file) {
   return data;
 }
 
+std::string read_small_file(const std::filesystem::path &file) {
+  constexpr uintmax_t MAX_SIZE = 1024 * 1024;
+  std::error_code ec;
+  const uintmax_t size = std::filesystem::file_size(file, ec);
+  return ec || size > MAX_SIZE ? std::string{} : read_file(file);
+}
+
 bool read_file(const std::filesystem::path &file, std::string *data) {
   if (data != nullptr) {
     data->clear();

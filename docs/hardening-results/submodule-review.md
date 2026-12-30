@@ -1,5 +1,22 @@
 # Submodule review
 
+> **Update, 2026-12-30.** These replace what the sections below say:
+>
+> - **gtl** moved from `b9a2586e` to `dd022bc3`, which has the fix for the
+>   out-of-bounds write. I read the changes to `phmap.hpp` and `gtl_base.hpp`,
+>   which this project uses. The commits after it are only a day or two old, so
+>   they wait for the next review.
+> - **libtomcrypt** moved from `6c6d5104` to `9cbe7dba`. I read the changes to
+>   the ECC, hash, HMAC, base64 and memory code, which this project uses. 200
+>   identity keys and signatures made with each version work with the other.
+> - **sqlite** is the original: `sqlite3.c`, `sqlite3.h` and `sqlite3ext.h` are
+>   identical, byte for byte, to what the official source at tag
+>   `version-3.54.1` generates. SHA-256 of `sqlite3.c`:
+>   `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52`.
+> - **rapidjson** still has no fix for CVE-2024-39684. It needs a number with
+>   about two billion digits, so the game now ignores a mod's `workshop.json`
+>   over 1 MB.
+
 Reviewed 2026-12-27, for
 [review-submodules](../hardening-tasks/review-submodules.md).
 
@@ -46,10 +63,10 @@ closely the code was read:
 | discord-rpc      | `382148c6` | 3.4.0 + 14          | **Third-party fork**  | Not counted    | None found. The original stopped in 2020                                             | A     | Remove          |
 | frozen           | `6791f856` | 1.2.0 + 22          | Official              | 0              | None found                                                                           | C     | Keep            |
 | gsl-lite         | `b19adc1f` | 1.1.1               | Official              | 0              | None found                                                                           | C     | Keep            |
-| gtl              | `b9a2586e` | 1.3.1               | Official              | 25             | Out-of-bounds write in small tables, fixed later in `f3bf6ef`                        | C     | Keep            |
+| gtl              | `dd022bc3` | 1.3.1 + 24          | Official              | 15             | None found. See the update above                                                     | C     | Keep            |
 | hksc             | `afa5ace6` | dec-11feb24 + 140   | Official, one author  | 2              | None found                                                                           | A     | Keep            |
 | imgui            | `c9a52f48` | 1.93.0 + 57         | Official              | 114            | None found                                                                           | C     | Likely remove   |
-| libtomcrypt      | `6c6d5104` | 1.18.2 + 1245       | Official              | 94             | Later security fixes. The two worst are in features not used here                    | C     | Keep            |
+| libtomcrypt      | `9cbe7dba` | 1.18.2 + 1339       | Official              | 0              | None found. See the update above                                                     | C     | Keep            |
 | libtommath       | `ae40a87a` | 1.3.0 + 418         | Official              | 28             | None found. The fix for CVE-2023-36328 is included                                   | C     | Keep            |
 | minhook          | `8af6b4ac` | 1.3.4 + 17          | Official              | 8              | None found. Later crash fixes                                                        | C     | Keep            |
 | opus             | `0145a624` | 1.6.1 + 101         | Official              | 38             | None found in opus itself                                                            | C     | Keep            |

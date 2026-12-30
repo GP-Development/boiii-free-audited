@@ -31,10 +31,10 @@ std::optional<rapidjson::Document>
 read_workshop_json(const std::filesystem::path &dir) {
   for (const std::filesystem::path &file :
        {dir / "workshop.json", dir / "zone" / "workshop.json"}) {
-    std::string json;
+    const std::string json = utils::io::read_small_file(file);
     rapidjson::Document doc;
-    if (utils::io::read_file(file.string(), &json) &&
-        !doc.Parse(json.c_str()).HasParseError() && doc.IsObject()) {
+    if (!json.empty() && !doc.Parse(json.c_str()).HasParseError() &&
+        doc.IsObject()) {
       return doc;
     }
   }
