@@ -46,7 +46,6 @@ private:
 };
 
 key generate_key(int bits);
-key generate_key(int bits, const std::string &entropy);
 std::string sign_message(const key &key, const std::string &message);
 bool verify_message(const key &key, const uint8_t *message, size_t message_len,
                     const uint8_t *signature, size_t signature_size);

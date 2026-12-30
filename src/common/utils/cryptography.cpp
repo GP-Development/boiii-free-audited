@@ -254,16 +254,6 @@ ecc::key ecc::generate_key(const int bits) {
   return key;
 }
 
-ecc::key ecc::generate_key(const int bits, const std::string &entropy) {
-  key key{};
-  const prng yarrow(yarrow_desc, false);
-  yarrow.add_entropy(entropy.data(), entropy.size());
-
-  ecc_make_key(yarrow.get_state(), yarrow.get_id(), bits / 8, &key.get());
-
-  return key;
-}
-
 #define BASE_ECC_ANSIX962_BUFFER_LEN 256
 std::string ecc::sign_message(const key &key, const std::string &message) {
   if (!key.is_valid())

@@ -23,10 +23,13 @@ Activision and is not this project's branding.
 | Name                                                | Where                            | Why it stays                                                                              |
 | --------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
 | `ezz-private*.key`, `ezz-public*.key`               | `src/client/component/auth.cpp`  | Key file names. A new name would leave the existing identity key unused.                  |
-| `ezz-boiii-auth-v2`, `ezz-boiii-auth-alias-v2`      | `auth.cpp`                       | Input to key generation. A change would generate a different identity.                    |
 | `ezz-boiii-auth-key-lock`                           | `auth.cpp`                       | Stops two copies writing the key at once. Old and new builds must use the same lock name. |
 | `Engine.IsEZZBOIII`                                 | `component/lua/ui_scripting.cpp` | Lua mods may check it.                                                                    |
 | `boiii.exe`, the `boiii` folders and `boiii_` dvars | Throughout                       | Renaming them would break installs, settings and trusted mods.                            |
+
+Keys made by builds from before December 2026 come from the PC's serial numbers.
+To get a random one, close the game and delete all `ezz-*.key` and
+`ezz-*.key.bak` files. Other PCs then see you as a new player.
 
 Links and names in [docs/hardening-results](hardening-results) and
 [docs/hardening-tasks](hardening-tasks) that point to upstream are records of

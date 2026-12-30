@@ -22,7 +22,6 @@
 #include <utils/io.hpp>
 #include <utils/named_mutex.hpp>
 #include <utils/properties.hpp>
-#include <utils/smbios.hpp>
 #include <utils/string.hpp>
 
 #include <game/fragment_handler.hpp>
@@ -43,66 +42,9 @@ std::optional<int32_t> try_parse_int(const std::string_view &str) {
   return ec == std::errc{} && ptr == last ? std::optional(value) : std::nullopt;
 }
 
-std::string get_hdd_serial() {
-  DWORD serial{};
-  if (GetVolumeInformationA("C:\\", nullptr, 0, &serial, nullptr, nullptr,
-                            nullptr, 0) == 0) {
-    return {};
-  }
-
-  return utils::string::va("%08X", serial);
-}
-
-std::string get_hw_profile_guid() {
-  HW_PROFILE_INFO info{};
-  if (GetCurrentHwProfileA(&info) == 0) {
-    return {};
-  }
-
-  return info.szHwProfileGuid;
-}
-
-std::string get_machine_guid() {
-  char guid[256]{};
-  DWORD size = sizeof(guid);
-  const LSTATUS result = RegGetValueA(
-      HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Cryptography", "MachineGuid",
-      RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr, guid, &size);
-  if (result != ERROR_SUCCESS || size <= 1) {
-    return {};
-  }
-
-  return std::string{guid, size - 1};
-}
-
 // The "ezz" strings in this file predate the project's own name. Keep them:
-// they name the key files, the lock and the key derivation input, so renaming
-// them can give an existing player a new identity. See docs/branding.md.
-std::string get_key_entropy(game::ControllerIndex_t controllerIndex) {
-  std::string entropy = utils::smbios::get_uuid();
-
-  entropy.append(utils::smbios::get_uuid());
-  entropy.append(get_machine_guid());
-  entropy.append(get_hw_profile_guid());
-  entropy.append(get_hdd_serial());
-
-  if (entropy.empty()) {
-    entropy.resize(32);
-    utils::cryptography::random::get_data(entropy.data(), entropy.size());
-  } else {
-    entropy.append(game::alias() ? "ezz-boiii-auth-alias-v2"
-                                 : "ezz-boiii-auth-v2");
-  }
-
-  if (controllerIndex != game::ControllerIndex_t::CONTROLLER_INDEX_0) {
-    uint32_t index_raw = static_cast<uint32_t>(controllerIndex);
-    std::string index_str = utils::string::va("%X", index_raw);
-    entropy.append(index_str);
-  }
-
-  return entropy;
-}
-
+// they name the key files and the lock, so renaming them can give an existing
+// player a new identity. See docs/branding.md.
 static utils::named_mutex key_file_mutex{"ezz-boiii-auth-key-lock"};
 
 std::filesystem::path key_file_path(game::ControllerIndex_t controllerIndex,
@@ -185,8 +127,9 @@ load_or_generate_key(game::ControllerIndex_t controllerIndex) {
     return key;
   }
 
-  key = utils::cryptography::ecc::generate_key(
-      512, get_key_entropy(controllerIndex));
+  // From Windows' secure random numbers. It used to be made from the PC's
+  // serial numbers, which other programs can read and which don't change
+  key = utils::cryptography::ecc::generate_key(512);
   if (!key.is_valid()) {
     throw std::runtime_error("Failed to generate cryptographic key!");
   }
