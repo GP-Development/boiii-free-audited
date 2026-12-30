@@ -87,7 +87,8 @@ the message "Bad signature".
 - **Operating System:** Windows 10/11 (64-bit)
 - **Game Files:** Call of Duty: Black Ops III installation
 - **Storage:** ~60GB free space (for full game + DLC)
-- **Required:** Steam
+- **Recommended:** Steam, installed but not necessarily running. See
+  [Playing without Steam installed](#playing-without-steam-installed)
 
 ---
 
@@ -112,6 +113,34 @@ original, so run **Verify integrity of game files** once before you start.
 >
 > The default Steam installation path is usually:
 > `C:/Program Files (x86)/Steam/steamapps/common/Call of Duty Black Ops III`
+
+### Playing without Steam installed
+
+**Start without Steam** in the launcher is on by default. If Steam is not
+installed, BOIII then shows a warning and starts anyway. Turn it off to make
+BOIII stop instead. With Steam installed, the option changes nothing.
+
+If you skip the launcher with `-launch`, or run a dedicated server, add
+`-allow-no-steam` yourself. Without it, BOIII stops if Steam is not installed.
+
+> [!WARNING]
+>
+> The game has started without Steam, but this has had little testing. Its copy
+> protection asks which program started it, and BOIII answers with Steam's path,
+> which is incomplete without Steam. If the game crashes, at the start or later,
+> install Steam.
+
+You still need to own the game. To copy it from a PC that has Steam:
+
+1. Run **Verify integrity of game files** there first, then copy the game
+   folder.
+2. Check that `BlackOps3.exe` has the same hash on both PCs, with
+   `Get-FileHash BlackOps3.exe` in PowerShell.
+3. From `%LOCALAPPDATA%\boiii`, copy only the `data` folder. The `user` folder
+   belongs to one PC.
+
+Without Steam, updates and repairs have to be copied the same way, and so do
+[mods and maps](docs/sharing-maps.md).
 
 ---
 
@@ -278,6 +307,7 @@ dedicated servers.
 | Argument              | Description                                                                                                                                                                                                                                  |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-dedicated`          | Launch as a dedicated server.                                                                                                                                                                                                                |
+| `-allow-no-steam`     | Only warn, instead of stopping, when Steam is not installed. See [Playing without Steam installed](#playing-without-steam-installed).                                                                                                        |
 | `-nointro`            | Skip intro videos.                                                                                                                                                                                                                           |
 | `-windowed`           | Launch in windowed mode.                                                                                                                                                                                                                     |
 | `-borderless`         | Launch in borderless fullscreen mode.                                                                                                                                                                                                        |

@@ -37,6 +37,7 @@ enum class option : uint8_t {
   ultrawide,
   nouiscripts,
   safe,
+  allow_no_steam,
 #ifndef BOIII_GUEST
   noconsole,
   fulllogs,
@@ -65,6 +66,7 @@ inline constexpr std::array<option_info, static_cast<size_t>(option::count)>
         {option::ultrawide, "ultrawide", "uw"},
         {option::nouiscripts, "nouiscripts", {}},
         {option::safe, "safe", {}},
+        {option::allow_no_steam, "allow-no-steam", {}},
 #ifndef BOIII_GUEST
         {option::noconsole, "noconsole", {}},
         {option::fulllogs, "fulllogs", {}},
@@ -123,6 +125,31 @@ inline std::string format_options(const option_set &options) {
       }
       result += info.name;
     }
+  }
+  return result;
+}
+
+// Saved when "allow-no-steam" is switched off. It is the only option that is on
+// by default, and settings saved before it existed don't mention it, so leaving
+// it out has to mean on. This word is never passed on to the game.
+inline constexpr std::string_view STEAM_REQUIRED = "steam-required";
+
+inline option_set parse_saved_options(const std::string_view text) {
+  option_set result = parse_options(text);
+  const bool required =
+      (' ' + std::string{text} + ' ')
+          .find(' ' + std::string{STEAM_REQUIRED} + ' ') != std::string::npos;
+  set_option(result, option::allow_no_steam, !required);
+  return result;
+}
+
+inline std::string format_saved_options(const option_set &options) {
+  std::string result = format_options(options);
+  if (!has_option(options, option::allow_no_steam)) {
+    if (!result.empty()) {
+      result += ' ';
+    }
+    result += STEAM_REQUIRED;
   }
   return result;
 }
