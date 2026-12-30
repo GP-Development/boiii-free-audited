@@ -101,7 +101,7 @@ launch_result launch(const HWND window, view_state &state,
   }
   const option_set options = state.options;
   utils::properties::store("playerName", *name);
-  utils::properties::store(SAVED_OPTIONS_NAME, format_options(options));
+  utils::properties::store(SAVED_OPTIONS_NAME, format_saved_options(options));
 
   const bool keep_open = has_option(options, option::keep_launcher);
   if (!keep_open && options == active_options) {
@@ -141,7 +141,8 @@ bool run() {
 
   const option_set active_options = get_active_options();
   state.options =
-      parse_options(utils::properties::load(SAVED_OPTIONS_NAME).value_or("")) |
+      parse_saved_options(
+          utils::properties::load(SAVED_OPTIONS_NAME).value_or("")) |
       active_options;
   state.look = parse_appearance(utils::properties::load("launcherTheme"),
                                 utils::properties::load("launcherEffects"));

@@ -51,10 +51,9 @@ bool restart_app_if_necessary_stub() {
     }
 
     game::show_error(
-        "Steam was not found. The game will start anyway, because of "
-        "-allow-no-steam.\n\n"
-        "This is untested: the game may crash, now or later. If it does, "
-        "install Steam and remove the option.",
+        "Steam is not installed. The game will start anyway.\n\n"
+        "If it crashes, now or later, the missing Steam may be the reason. "
+        "Installing Steam is the way to find out.",
         "BOIII warning");
   }
 

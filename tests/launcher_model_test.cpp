@@ -46,6 +46,29 @@ void test_options() {
   assert(parse_options(format_options(all)) == all);
 }
 
+// On unless it was switched off, also with settings from older versions
+void test_saved_options() {
+  const option_set defaults = options({option::allow_no_steam});
+  assert(parse_saved_options("") == defaults);
+  assert(parse_saved_options("nointro safe") ==
+         options({option::nointro, option::safe, option::allow_no_steam}));
+  assert(parse_saved_options("allow-no-steam") == defaults);
+  assert(parse_saved_options("not-steam-required") == defaults);
+
+  assert(format_saved_options(defaults) == "allow-no-steam");
+  assert(format_saved_options({}) == "steam-required");
+  assert(parse_saved_options("steam-required").none());
+  const option_set off = options({option::nointro, option::keep_launcher});
+  assert(format_saved_options(off) == "nointro keep-launcher steam-required");
+  assert(parse_saved_options(format_saved_options(off)) == off);
+
+  // Switched off in the window beats typed, and the saved word stays inside
+  assert(build_command_line(L"C:\\boiii.exe", {L"-allow-no-steam"}, off) ==
+         L"\"C:\\boiii.exe\" -launch -nointro");
+  assert(build_command_line(L"C:\\boiii.exe", {}, defaults) ==
+         L"\"C:\\boiii.exe\" -launch -allow-no-steam");
+}
+
 void test_command_line() {
   assert(quote_process_argument(L"+set") == L"+set");
   assert(quote_process_argument(L"") == L"\"\"");
@@ -88,7 +111,7 @@ void test_edition() {
   static_assert(edition::IS_GUEST);
   constexpr std::string_view REMOVED[] = {"cheats", "enable-cheats", "console",
                                           "noconsole", "fulllogs"};
-  assert(LAUNCH_OPTIONS.size() == 7);
+  assert(LAUNCH_OPTIONS.size() == 8);
   for (const std::string_view name : REMOVED) {
     assert(!find_option(name));
     assert(parse_options(name).none());
@@ -105,7 +128,7 @@ void test_edition() {
   all.set();
   assert(format_options(all) ==
          "nointro nocinematics noforestcinematic ultrawide nouiscripts safe "
-         "keep-launcher");
+         "allow-no-steam keep-launcher");
   assert(build_command_line(
              L"C:\\boiii-client.exe",
              {L"-c", L"-cheats", L"--cheats", L"-enable-cheats", L"-cheats=1",
@@ -114,7 +137,8 @@ void test_edition() {
               L"--dedicated", L"+set", L"name", L"cheats", L"-alias"},
              all) ==
          L"\"C:\\boiii-client.exe\" +set name cheats -alias -launch -nointro "
-         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe");
+         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe "
+         L"-allow-no-steam");
 
   // boiii.exe saves under another name, so its choices are never overwritten
   assert(SAVED_OPTIONS_NAME == "clientLaunchOptions");
@@ -124,7 +148,7 @@ void test_edition() {
 void test_edition() {
   static_assert(!edition::IS_GUEST);
   static_assert(edition::REMOVED_OPTIONS.empty());
-  assert(LAUNCH_OPTIONS.size() == 11);
+  assert(LAUNCH_OPTIONS.size() == 12);
   assert(SAVED_OPTIONS_NAME == "launchOptions");
   const option_set advanced = options(
       {option::noconsole, option::fulllogs, option::console, option::cheats});
@@ -549,6 +573,7 @@ void test_layout() {
 
 int main() {
   test_options();
+  test_saved_options();
   test_command_line();
   test_edition();
   test_text();

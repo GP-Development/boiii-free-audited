@@ -87,7 +87,7 @@ the message "Bad signature".
 - **Operating System:** Windows 10/11 (64-bit)
 - **Game Files:** Call of Duty: Black Ops III installation
 - **Storage:** ~60GB free space (for full game + DLC)
-- **Required:** Steam, installed but not necessarily running. See
+- **Recommended:** Steam, installed but not necessarily running. See
   [Playing without Steam installed](#playing-without-steam-installed)
 
 ---
@@ -116,15 +116,19 @@ original, so run **Verify integrity of game files** once before you start.
 
 ### Playing without Steam installed
 
-BOIII stops if Steam is not installed. On a PC where you can't install it, start
-BOIII with `-allow-no-steam` to get a warning instead. With Steam installed, the
-option changes nothing.
+**Start without Steam** in the launcher is on by default. If Steam is not
+installed, BOIII then shows a warning and starts anyway. Turn it off to make
+BOIII stop instead. With Steam installed, the option changes nothing.
+
+If you skip the launcher with `-launch`, or run a dedicated server, add
+`-allow-no-steam` yourself. Without it, BOIII stops if Steam is not installed.
 
 > [!WARNING]
 >
-> This is untested. The game's copy protection asks which program started it,
-> and BOIII answers with Steam's path, which is incomplete without Steam. The
-> game may crash, at the start or later. If it does, install Steam.
+> The game has started without Steam, but this has had little testing. Its copy
+> protection asks which program started it, and BOIII answers with Steam's path,
+> which is incomplete without Steam. If the game crashes, at the start or later,
+> install Steam.
 
 You still need to own the game. To copy it from a PC that has Steam:
 
