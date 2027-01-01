@@ -31,10 +31,6 @@ namespace launcher {
 // The guest edition (see edition.hpp) has no cheat or console options, so they
 // can't be chosen, loaded from the settings file or passed on there
 enum class option : uint8_t {
-  nointro,
-  nocinematics,
-  noforestcinematic,
-  ultrawide,
   nouiscripts,
   safe,
   allow_no_steam,
@@ -60,10 +56,6 @@ struct option_info {
 // can't be chosen, stored or loaded, so a changed settings file can't add one.
 inline constexpr std::array<option_info, static_cast<size_t>(option::count)>
     LAUNCH_OPTIONS = {{
-        {option::nointro, "nointro", {}},
-        {option::nocinematics, "nocinematics", "nc"},
-        {option::noforestcinematic, "noforestcinematic", {}},
-        {option::ultrawide, "ultrawide", "uw"},
         {option::nouiscripts, "nouiscripts", {}},
         {option::safe, "safe", {}},
         {option::allow_no_steam, "allow-no-steam", {}},
@@ -193,8 +185,7 @@ inline bool is_launcher_argument(const std::wstring_view argument) {
     }
     name += static_cast<char>(character);
   }
-  return name == "launch" || name == "u" || name == "c" ||
-         find_option(name).has_value() ||
+  return name == "launch" || name == "c" || find_option(name).has_value() ||
          std::ranges::find(edition::REMOVED_OPTIONS,
                            name.substr(0, name.find('='))) !=
              edition::REMOVED_OPTIONS.end();
