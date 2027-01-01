@@ -49,12 +49,6 @@ bool restart_app_if_necessary_stub() {
           "store.steampowered.com. BOIII doesn't open or download anything.");
       TerminateProcess(GetCurrentProcess(), 1);
     }
-
-    game::show_error(
-        "Steam is not installed. The game will start anyway.\n\n"
-        "If it crashes, now or later, the missing Steam may be the reason. "
-        "Installing Steam is the way to find out.",
-        "BOIII warning");
   }
 
   patch_steam_import("SteamAPI_Shutdown", steam::SteamAPI_Shutdown);
