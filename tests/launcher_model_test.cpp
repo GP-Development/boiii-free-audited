@@ -29,16 +29,16 @@ void test_options() {
   }
 
   assert(parse_options("").none());
-  assert(parse_options("nointro  safe") ==
-         options({option::nointro, option::safe}));
+  assert(parse_options("nouiscripts  safe") ==
+         options({option::nouiscripts, option::safe}));
   // Window modes are no longer launcher options, so saved ones are dropped
   assert(parse_options("windowed borderless").none());
 
   // Anything outside the list is dropped, however it is written
   assert(parse_options("unsafe-lua noplugins plugins update noupdate beta "
                        "norelaunch master-servers headless dedicated dump "
-                       "scriptdata-path=C:\\ +exec +set nointro\t \"nointro\" "
-                       "-nointro NOINTRO nosteam")
+                       "scriptdata-path=C:\\ +exec +set safe\t \"safe\" "
+                       "-safe SAFE nosteam")
              .none());
 
   option_set all;
@@ -50,23 +50,54 @@ void test_options() {
 void test_saved_options() {
   const option_set defaults = options({option::allow_no_steam});
   assert(parse_saved_options("") == defaults);
-  assert(parse_saved_options("nointro safe") ==
-         options({option::nointro, option::safe, option::allow_no_steam}));
+  assert(parse_saved_options("nouiscripts safe") ==
+         options({option::nouiscripts, option::safe, option::allow_no_steam}));
   assert(parse_saved_options("allow-no-steam") == defaults);
   assert(parse_saved_options("not-steam-required") == defaults);
 
   assert(format_saved_options(defaults) == "allow-no-steam");
   assert(format_saved_options({}) == "steam-required");
   assert(parse_saved_options("steam-required").none());
-  const option_set off = options({option::nointro, option::keep_launcher});
-  assert(format_saved_options(off) == "nointro keep-launcher steam-required");
+  const option_set off = options({option::safe, option::keep_launcher});
+  assert(format_saved_options(off) == "safe keep-launcher steam-required");
   assert(parse_saved_options(format_saved_options(off)) == off);
 
   // Switched off in the window beats typed, and the saved word stays inside
   assert(build_command_line(L"C:\\boiii.exe", {L"-allow-no-steam"}, off) ==
-         L"\"C:\\boiii.exe\" -launch -nointro");
+         L"\"C:\\boiii.exe\" -launch -safe");
   assert(build_command_line(L"C:\\boiii.exe", {}, defaults) ==
          L"\"C:\\boiii.exe\" -launch -allow-no-steam");
+}
+
+// Settings files from older versions can still name options that are no longer
+// in the launcher. They are dropped, and everything else is kept.
+void test_removed_options() {
+  constexpr std::string_view REMOVED[] = {
+      "nointro", "nocinematics", "nc", "noforestcinematic", "ultrawide", "uw"};
+  for (const std::string_view name : REMOVED) {
+    assert(!find_option(name));
+    assert(parse_options(name).none());
+  }
+
+  const option_set kept =
+      options({option::nouiscripts, option::safe, option::keep_launcher});
+  const option_set loaded = parse_saved_options(
+      "nointro nouiscripts nocinematics safe noforestcinematic ultrawide "
+      "keep-launcher steam-required");
+  assert(loaded == kept);
+  assert(format_saved_options(loaded) ==
+         "nouiscripts safe keep-launcher steam-required");
+
+  // The launcher leaves them alone, so what was typed reaches the restarted
+  // game, short forms too
+  constexpr const wchar_t *TYPED[] = {
+      L"-nointro", L"--nointro", L"-nc",         L"-nocinematics",
+      L"-u",       L"-uw",       L"--ultrawide", L"-noforestcinematic"};
+  for (const wchar_t *argument : TYPED) {
+    assert(!is_launcher_argument(argument));
+    assert(build_command_line(L"C:\\boiii.exe", {argument}, {}) ==
+           L"\"C:\\boiii.exe\" " + std::wstring{argument} + L" -launch");
+  }
 }
 
 void test_command_line() {
@@ -84,7 +115,7 @@ void test_command_line() {
   assert(is_launcher_argument(L"-fulllogs"));
   assert(is_launcher_argument(L"--cheats"));
   assert(is_launcher_argument(L"-enable-cheats"));
-  assert(is_launcher_argument(L"-uw"));
+  assert(is_launcher_argument(L"-c"));
   assert(!is_launcher_argument(L"launch"));
   assert(!is_launcher_argument(L"---launch"));
   assert(!is_launcher_argument(L"--"));
@@ -97,7 +128,7 @@ void test_command_line() {
   // and one that is still on must appear once: argparse rejects duplicates
   assert(build_command_line(L"C:\\Black Ops III\\boiii.exe",
                             {L"+set", L"fs_game", L"my mod", L"-windowed",
-                             L"--safe", L"-nointro", L"-launch", L"-alias"},
+                             L"--safe", L"-nouiscripts", L"-launch", L"-alias"},
                             options({option::safe, option::keep_launcher})) ==
          L"\"C:\\Black Ops III\\boiii.exe\" +set fs_game \"my mod\" -windowed "
          L"-alias "
@@ -111,7 +142,7 @@ void test_edition() {
   static_assert(edition::IS_GUEST);
   constexpr std::string_view REMOVED[] = {"cheats", "enable-cheats", "console",
                                           "noconsole", "fulllogs"};
-  assert(LAUNCH_OPTIONS.size() == 8);
+  assert(LAUNCH_OPTIONS.size() == 4);
   for (const std::string_view name : REMOVED) {
     assert(!find_option(name));
     assert(parse_options(name).none());
@@ -119,16 +150,15 @@ void test_edition() {
 
   // Options saved by boiii.exe, if they ever ended up here
   const option_set loaded =
-      parse_options("nointro noconsole fulllogs console cheats enable-cheats");
-  assert(loaded == options({option::nointro}));
-  assert(format_options(loaded) == "nointro");
+      parse_options("safe noconsole fulllogs console cheats enable-cheats");
+  assert(loaded == options({option::safe}));
+  assert(format_options(loaded) == "safe");
 
   // Every option at once still passes on none of them
   option_set all;
   all.set();
   assert(format_options(all) ==
-         "nointro nocinematics noforestcinematic ultrawide nouiscripts safe "
-         "allow-no-steam keep-launcher");
+         "nouiscripts safe allow-no-steam keep-launcher");
   assert(build_command_line(
              L"C:\\boiii-client.exe",
              {L"-c", L"-cheats", L"--cheats", L"-enable-cheats", L"-cheats=1",
@@ -136,9 +166,8 @@ void test_edition() {
               L"-fulllogs", L"-nologs", L"-headless", L"-dedicated",
               L"--dedicated", L"+set", L"name", L"cheats", L"-alias"},
              all) ==
-         L"\"C:\\boiii-client.exe\" +set name cheats -alias -launch -nointro "
-         L"-nocinematics -noforestcinematic -ultrawide -nouiscripts -safe "
-         L"-allow-no-steam");
+         L"\"C:\\boiii-client.exe\" +set name cheats -alias -launch "
+         L"-nouiscripts -safe -allow-no-steam");
 
   // boiii.exe saves under another name, so its choices are never overwritten
   assert(SAVED_OPTIONS_NAME == "clientLaunchOptions");
@@ -148,7 +177,7 @@ void test_edition() {
 void test_edition() {
   static_assert(!edition::IS_GUEST);
   static_assert(edition::REMOVED_OPTIONS.empty());
-  assert(LAUNCH_OPTIONS.size() == 12);
+  assert(LAUNCH_OPTIONS.size() == 8);
   assert(SAVED_OPTIONS_NAME == "launchOptions");
   const option_set advanced = options(
       {option::noconsole, option::fulllogs, option::console, option::cheats});
@@ -577,6 +606,7 @@ void test_layout() {
 int main() {
   test_options();
   test_saved_options();
+  test_removed_options();
   test_command_line();
   test_edition();
   test_text();

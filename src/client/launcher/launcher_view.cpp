@@ -72,17 +72,6 @@ struct option_row {
   const char *help;
 };
 
-constexpr option_row STARTUP_ROWS[] = {
-    {option::nointro, "Skip intro videos",
-     "Skips the videos that play when the game starts."},
-    {option::nocinematics, "Skip all cinematics",
-     "Skips every cinematic and video in the game."},
-    {option::noforestcinematic, "Skip forest video",
-     "Skips the video that plays before you join a Zombies game."},
-    {option::ultrawide, "Ultrawide menus",
-     "Uses the full width of an ultrawide screen. Some menus may be "
-     "misaligned."},
-};
 constexpr option_row COMPATIBILITY_ROWS[] = {
     {option::nouiscripts, "Game's own menus",
      "Uses the menus of the game, or of a mod, instead of BOIII's."},
@@ -110,8 +99,7 @@ constexpr size_t ADVANCED_ROW_COUNT = 0;
 #endif
 
 // Every option but "keep window open", which has its own place below
-static_assert(std::size(STARTUP_ROWS) + std::size(COMPATIBILITY_ROWS) +
-                  ADVANCED_ROW_COUNT + 1 ==
+static_assert(std::size(COMPATIBILITY_ROWS) + ADVANCED_ROW_COUNT + 1 ==
               LAUNCH_OPTIONS.size());
 
 // Sizes of letters. ImGui wants the height of a whole line instead, which the
@@ -651,7 +639,6 @@ float draw_options(const painter &paint, view_state &state,
 void draw_option_groups(const painter &paint, view_state &state,
                         help_line &help) {
   float y = LEFT_COLUMN.top;
-  y = draw_options(paint, state, "STARTUP", STARTUP_ROWS, y, help);
   y = draw_options(paint, state, "COMPATIBILITY", COMPATIBILITY_ROWS, y, help);
 #ifndef BOIII_GUEST
   draw_options(paint, state, "ADVANCED", ADVANCED_ROWS, y, help);

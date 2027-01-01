@@ -187,10 +187,12 @@ effects as soon as you change them. `-launch` skips the window, which also helps
 if Direct3D 11 doesn't work. All game settings, such as graphics and key binds,
 are in the game itself. The launcher does not read or change them.
 
-An option that also exists in the game's settings, such as skipping intro
-videos, only counts for the game you start with it. Turn it off in the launcher
-and the game goes back to what you chose in its own settings. The same goes for
-**Safe mode**: your display mode and vsync come back the next time.
+The launcher has no options for skipping videos or for ultrawide screens. Change
+them in the game's Quick Settings, or start with `-nointro`, `-nocinematics`,
+`-noforestcinematic` or `-ultrawide`. If the startup video or the ultrawide
+layout doesn't follow your Quick Settings choice when the game starts, use the
+command line argument. An argument only counts for the game you start with it,
+also for **Safe mode**: without it, your own settings come back.
 
 **Developer console** and **Allow cheats** are off unless you turn them on here
 or with `-console` and `-cheats`. You can also allow cheats in the game's
@@ -322,11 +324,12 @@ dedicated servers.
 | `-nouiscripts`        | Disable BOIII custom UI scripts, so the game uses its own menus (or a mod's).                                                                                                                                                                |
 | `-trimlogs`           | Trim or rotate old log files on startup.                                                                                                                                                                                                     |
 | `-keep-launcher`      | Keep the launcher window open after starting the game.                                                                                                                                                                                       |
-| `-ultrawide`          | Enable ultrawide UI scaling. Note: this is unstable and commonly breaks UI alignment where implemented assuming <= 1920x1080 aspect ratio.                                                                                                   |
+| `-ultrawide`          | Enable ultrawide UI scaling. Note: this is unstable and commonly breaks UI alignment where implemented assuming <= 1920x1080 aspect ratio. Short forms: `-uw`, `-u`.                                                                         |
 | `-cheats`             | Enable cheat dvar modification and cheat command execution. Note: usage when hosting a private match in client or when running dedicated server allows non-host players to execute cheat commands (e.g. `god`, `noclip`) - use with caution. |
 | `-noconsole`          | Hide the external console window without disabling logs.                                                                                                                                                                                     |
 | `-nobranding`         | Disable BOIII watermark and console prefix.                                                                                                                                                                                                  |
-| `-nocinematics`       | Disable playing all cinematics.                                                                                                                                                                                                              |
+| `-nocinematics`       | Disable playing all cinematics. Short form: `-nc`.                                                                                                                                                                                           |
+| `-noforestcinematic`  | Skip the forest video that plays before joining a Zombies game.                                                                                                                                                                              |
 | `-log-script-errors`  | Log all script errors, regardless of severity or `developer` dvar value.                                                                                                                                                                     |
 | `-script-debug`       | Add extra checks for faulty or slow GSC code, also on a dedicated server.                                                                                                                                                                    |
 | `-xpbar`              | Show an XP progress bar in Multiplayer and Zombies.                                                                                                                                                                                          |
