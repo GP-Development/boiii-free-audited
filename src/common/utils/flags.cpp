@@ -108,7 +108,7 @@ int32_t parse_flags(int argc, char *argv[],
       .default_value(false)
       .implicit_value(true);
   program.add_argument("-allow-no-steam", "--allow-no-steam")
-      .help("Only warn, instead of stopping, when Steam is not installed. "
+      .help("Start, instead of stopping, when Steam is not installed. "
             "The game may crash without it")
       .default_value(false)
       .implicit_value(true);

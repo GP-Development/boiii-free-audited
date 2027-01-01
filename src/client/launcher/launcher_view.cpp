@@ -78,8 +78,7 @@ constexpr option_row COMPATIBILITY_ROWS[] = {
     {option::safe, "Safe mode",
      "Starts in a window with vsync off. Try this if the screen stays black."},
     {option::allow_no_steam, "Start without Steam",
-     "If Steam isn't installed, warns you and starts anyway. If it is, this "
-     "changes nothing."},
+     "Starts even if Steam isn't installed. If it is, this changes nothing."},
 };
 #ifndef BOIII_GUEST
 constexpr option_row ADVANCED_ROWS[] = {

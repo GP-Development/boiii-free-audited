@@ -117,7 +117,7 @@ original, so run **Verify integrity of game files** once before you start.
 ### Playing without Steam installed
 
 **Start without Steam** in the launcher is on by default. If Steam is not
-installed, BOIII then shows a warning and starts anyway. Turn it off to make
+installed, BOIII then starts anyway, without a warning. Turn it off to make
 BOIII stop instead. With Steam installed, the option changes nothing.
 
 If you skip the launcher with `-launch`, or run a dedicated server, add
@@ -309,7 +309,7 @@ dedicated servers.
 | Argument              | Description                                                                                                                                                                                                                                  |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-dedicated`          | Launch as a dedicated server.                                                                                                                                                                                                                |
-| `-allow-no-steam`     | Only warn, instead of stopping, when Steam is not installed. See [Playing without Steam installed](#playing-without-steam-installed).                                                                                                        |
+| `-allow-no-steam`     | Start, instead of stopping, when Steam is not installed. See [Playing without Steam installed](#playing-without-steam-installed).                                                                                                            |
 | `-nointro`            | Skip intro videos.                                                                                                                                                                                                                           |
 | `-windowed`           | Launch in windowed mode.                                                                                                                                                                                                                     |
 | `-borderless`         | Launch in borderless fullscreen mode.                                                                                                                                                                                                        |
