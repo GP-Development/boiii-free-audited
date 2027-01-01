@@ -8,30 +8,28 @@
 - Each launcher name has its own campaign saves.
 - When two PCs differ, the player is asked, and the old save is backed up.
 
+## Which files hold campaign progress
+
+From a file listing on one Windows PC. All are in `boiii_players\user\`, which
+this client writes itself (`bdStorage`):
+
+| File                           | Bytes seen | Changed in the last session |
+| :----------------------------- | ---------: | :-------------------------- |
+| `cp_savegame_online`           |      2,415 | Yes                         |
+| `stats_cp`                     |        642 | Yes                         |
+| `loadouts_cp`                  |        252 | Yes                         |
+| `cp_nightmare_savegame_online` |        189 | No                          |
+| `stats_cp_nightmare`           |        141 | No                          |
+
+The `*_cp_*.cgp` files directly in `boiii_players` did not change, so they are
+left out. This rests on timestamps. The copy test below has to confirm it.
+
 ## Not known yet
 
-Both need a Windows PC with the game. Building should wait for them.
-
-1. **Which files hold campaign progress, and how big they are.** The code names
-   the storage types (`CP_STATS_OFFLINE`, `CP_SAVEGAME_OFFLINE`,
-   `CP_LOADOUTS_OFFLINE` and their nightmare forms) but not the files.
-2. **Whether a save loads under another identity.** Each PC has its own identity
-   key. Copy one PC's saves to the other by hand and check before writing any
-   network code.
-
-To answer the first, finish a checkpoint, then run this in PowerShell in the
-game folder. It only lists names, sizes and dates:
-
-```powershell
-Get-ChildItem -Recurse -File boiii_players
-  | Select-Object @{
-    n = "File"
-    e =
-      {
-          Resolve-Path -Relative $_.FullName
-      }
-  }, Length, LastWriteTime
-```
+**Whether these files are enough, and load under another identity.** Each PC has
+its own identity key. Copy the five files to a second PC by hand, after backing
+up its `boiii_players`, and check that the progress and checkpoint load. Network
+code should wait for this.
 
 ## Saves per name
 
@@ -50,17 +48,17 @@ closed source. A crafted save could exploit a fault in it and run code on the
 PC. Sync must therefore only take files from a PC you have paired with, and that
 protection is only as good as the paired PC.
 
-| Threat                              | Measure                                                                                 |
-| :---------------------------------- | :-------------------------------------------------------------------------------------- |
-| A stranger sends a save             | Pairing is required. Everything else is dropped before it is parsed                     |
-| Someone uses your name              | The name only picks the profile. It never grants access                                 |
-| Guessing the key from captured data | The key is 128 random bits made by the game, not a password a person chose              |
-| Reading or changing saves in flight | AES-256-GCM, with fresh keys for each session                                           |
-| Replaying an old transfer           | Both sides add a random nonce to the session keys                                       |
-| A file written outside the folder   | No paths are sent. The sender names an entry in a fixed list of campaign files          |
-| Oversized or endless transfers      | Fixed size limits from the real files, one transfer at a time, timeouts and rate limits |
-| Losing progress                     | Write to a temporary file, check its hash, back up the old save, then replace           |
-| Traffic leaving the network         | All sockets go through `lan_socket`, which refuses other addresses                      |
+| Threat                              | Measure                                                                        |
+| :---------------------------------- | :----------------------------------------------------------------------------- |
+| A stranger sends a save             | Pairing is required. Everything else is dropped before it is parsed            |
+| Someone uses your name              | The name only picks the profile. It never grants access                        |
+| Guessing the key from captured data | The key is 128 random bits made by the game, not a password a person chose     |
+| Reading or changing saves in flight | AES-256-GCM, with fresh keys for each session                                  |
+| Replaying an old transfer           | Both sides add a random nonce to the session keys                              |
+| A file written outside the folder   | No paths are sent. The sender names an entry in a fixed list of campaign files |
+| Oversized or endless transfers      | At most 64 KiB a file, one transfer at a time, timeouts and rate limits        |
+| Losing progress                     | Write to a temporary file, check its hash, back up the old save, then replace  |
+| Traffic leaving the network         | All sockets go through `lan_socket`, which refuses other addresses             |
 
 ### Pairing
 
@@ -81,7 +79,7 @@ captured traffic (see [firewall.md](../firewall.md#network-password)).
 
 ## Order of work
 
-1. Answer the two unknowns.
+1. Do the copy test.
 2. Saves per name, with tests for the folder naming and the first-start copy.
 3. Pairing and the encrypted transfer, as code free of Windows and game headers
    in `src/common/utils`, so that `tests/` covers it. Include tests for changed,
