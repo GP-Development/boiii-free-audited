@@ -24,9 +24,11 @@ END
 // The guest project builds boiii-client.exe. See edition.hpp.
 #ifdef BOIII_GUEST
 #define EDITION_NAME "BOIII Free Audited Client"
+#define EDITION_INTERNAL_NAME "boiii-client"
 #define EDITION_EXE_NAME "boiii-client.exe"
 #else
 #define EDITION_NAME "BOIII Free Audited"
+#define EDITION_INTERNAL_NAME "boiii"
 #define EDITION_EXE_NAME "boiii.exe"
 #endif
 
@@ -49,7 +51,7 @@ VS_VERSION_INFO VERSIONINFO
 #endif
 #endif
  FILEOS 0x40004L
- FILETYPE VFT_DLL
+ FILETYPE VFT_APP
  FILESUBTYPE 0x0L
 BEGIN
     BLOCK "StringFileInfo"
@@ -59,7 +61,7 @@ BEGIN
             VALUE "CompanyName", "BOIII Free Audited"
             VALUE "FileDescription", EDITION_NAME
             VALUE "FileVersion", VERSION_FILE
-            VALUE "InternalName", "something"
+            VALUE "InternalName", EDITION_INTERNAL_NAME
             VALUE "LegalCopyright", "Copyright (C) 2026 Ezz and BOIII Free Audited contributors. GPL-3.0."
             VALUE "OriginalFilename", EDITION_EXE_NAME
             VALUE "ProductName", EDITION_NAME
