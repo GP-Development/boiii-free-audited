@@ -23,6 +23,8 @@ in them describe the code before the changes.
 - **Results of the reviews:**
   [upstream comparison](../hardening-results/upstream-comparison.md) and
   [submodule review](../hardening-results/submodule-review.md).
+- **Antivirus alert:** Windows Defender flagged a build on 2027-01-02. See the
+  [investigation](../hardening-results/defender-detection.md).
 
 ## Goal
 
